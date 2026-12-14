@@ -1,5 +1,5 @@
 import {qualityProfiles} from './render-profile';
-import {icon} from '../icons';
+import {drawParts,icon} from '../icons';
 import {aspects,tones,palette} from './colors';
 const delays=[0,1,3,5,10,15,30];
 const returnTimes=[0,3,5,10,15,30,60];
@@ -45,7 +45,7 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  document.addEventListener('keydown',conceal);
  window.addEventListener('blur',conceal);
  const heading=document.createElement('div');heading.className='heading';
- heading.innerHTML='<b>Impostazioni</b>';
+ const label=document.createElement('b');label.textContent='Impostazioni';heading.append(label);
  const close=document.createElement('button');close.append(icon('close'));close.setAttribute('aria-label','Chiudi impostazioni');close.onclick=()=>set(false);
  heading.prepend(icon('settings'));heading.append(close);
  const body=document.createElement('div');body.className='scroll';
@@ -99,16 +99,16 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  });
  aspects.forEach((v,i)=>{
   const b=document.createElement('button');b.textContent=v.name;b.title=v.name;
-  const glyphs=[
-   '<ellipse rx="11" ry="2.4" transform="rotate(10)"/><circle r="5.6"/>',
-   '<path d="M-11 5 Q-6 -9 0 -2 T11 -5 M-11 9 Q-6 -5 0 2 T11 -1"/>',
-   '<circle r="4.3"/><path d="M-10 -5 10 5 M-5 10 5 -10"/>',
-   '<circle r="5"/><path stroke-width="2.6" d="M-6 4 A7 7 0 1 1 7 1"/>',
-   '<circle r="4"/><circle r="7" stroke-dasharray="2 2"/><path d="M-11 0H11"/>'
+  const glyphs:Parameters<typeof drawParts>[1][]= [
+   [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["ellipse",{"rx":"11","ry":"2.4","transform":"rotate(10)"}],["circle",{"r":"5.6"}]]]],
+   [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["path",{"d":"M-11 5 Q-6 -9 0 -2 T11 -5 M-11 9 Q-6 -5 0 2 T11 -1"}]]]],
+   [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["circle",{"r":"4.3"}],["path",{"d":"M-10 -5 10 5 M-5 10 5 -10"}]]]],
+   [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["circle",{"r":"5"}],["path",{"stroke-width":"2.6","d":"M-6 4 A7 7 0 1 1 7 1"}]]]],
+   [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["circle",{"r":"4"}],["circle",{"r":"7","stroke-dasharray":"2 2"}],["path",{"d":"M-11 0H11"}]]]]
   ];
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','-12 -10 24 20');svg.setAttribute('aria-hidden','true');
-  svg.innerHTML='<g stroke="currentColor" fill="none" stroke-width="1.2">'+glyphs[i]+'</g>';b.prepend(svg);
+  drawParts(svg,glyphs[i]);b.prepend(svg);
   b.onclick=()=>{options.theme=i;update()};themes.append(b);
   controls.push(()=>b.setAttribute('aria-pressed',String(options.theme===i)));
  });

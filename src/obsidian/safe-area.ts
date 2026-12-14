@@ -4,7 +4,7 @@ export function watchSafeArea(frame:HTMLIFrameElement){
  const doc=frame.ownerDocument,win=doc.defaultView!;
  const root=frame.contentDocument!.documentElement;
  const probe=doc.createElement('div');
- probe.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none;box-sizing:border-box;';
+ probe.classList.add('vn-inset-probe');
  const sides=['top','right','bottom','left'] as const;
  for(const side of sides)probe.style.setProperty('padding-'+side,
    'max(env(safe-area-inset-'+side+',0px),var(--safe-area-inset-'+side+',0px))');

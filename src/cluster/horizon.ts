@@ -1,3 +1,4 @@
+import {source as host} from './source';
 import {quasar} from './quasar';
 import {roll} from './atmosphere';
 import {options as o,color,quality} from './options';
@@ -133,7 +134,7 @@ function engine(){
  const rows=loc('rawRows');
  // WebKit waits on the entire backing store when uploading a canvas directly.
  // Stage just the sky behind the lens, leaving the foreground and current pose live.
- const webkit=/AppleWebKit/.test(navigator.userAgent)&&(!/Chrome|Chromium|Edg\//.test(navigator.userAgent)||/iPhone|iPad/.test(navigator.userAgent));
+ const webkit=host.webkit;
  let staged='',lastX=0,lastY=0,lastRadius=0,lastAngle=0,lastInc=0,stamp=0;
  const uni=['time','inc','angle','power','size','style'].map(loc),tint=loc('tint'),outer=loc('outerTint');
  return (c:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,inc:number,a:number)=>{

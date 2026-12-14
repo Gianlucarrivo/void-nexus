@@ -1,10 +1,11 @@
+import {mountCluster} from './mount-cluster';
 import {watchSafeArea} from './safe-area';
-import {ItemView, type Plugin, type WorkspaceLeaf} from 'obsidian';
+import {ItemView, Platform, type Plugin, type WorkspaceLeaf} from 'obsidian';
 import {ObsidianAdapter} from './adapter';
 import type {VaultSnapshot} from '../types';
 import type {Source} from '../cluster/source';
 
-declare const __CLUSTER_HTML__:string, __CLUSTER_CODE__:string;
+declare const __CLUSTER_HTML__:string;
 export const CLUSTER_VIEW='void-nexus-cluster';
 
 /** This view has its own canvas, styles, input and frame lifetime. No file data is
@@ -41,19 +42,20 @@ export class ClusterView extends ItemView {
  private mount(snapshot:VaultSnapshot,adapter:ObsidianAdapter,selected?:string){
    this.latest=undefined;
    const source:Source={
+     webkit:Platform.isIosApp||Platform.isSafari,
      vaultName:this.app.vault.getName(),
      snapshot:{notes:snapshot.notes.filter(n=>!n.isAttachment),folders:snapshot.folders},
      read:id=>adapter.readNote(id),selected
    };
-   const frame=this.frame=document.createElement('iframe');
+   const frame=this.frame=this.contentEl.ownerDocument.createElement('iframe');
    frame.title='VOID Nexus · Cluster';
-   frame.style.cssText='display:block;width:100%;height:100%;border:0;background:#030406';
+   frame.classList.add('vn-cluster-frame');
    frame.onload=()=>{
      if(this.frame!==frame||this.adapter!==adapter||!frame.contentWindow||!frame.contentDocument)return;
      const doc=frame.contentDocument;
      this.stopInsets?.();this.stopInsets=watchSafeArea(frame);
      frame.contentWindow.nexusSource=source;
-     const script=doc.createElement('script');script.textContent=__CLUSTER_CODE__;doc.body.append(script);
+     mountCluster(frame.contentWindow);
      const refresh=doc.createElement('button');refresh.id='refresh-map';refresh.textContent='Aggiorna mappa';
      refresh.hidden=!this.latest;
      refresh.onclick=()=>{if(this.latest&&this.adapter===adapter)this.mount(this.latest,adapter,source.selected)};

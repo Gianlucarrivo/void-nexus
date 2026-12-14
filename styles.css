@@ -393,3 +393,10 @@
 .vn-root.vn-tight .vn-two-columns .vn-button{font-size:11px;padding:5px 3px;}
 
 .workspace-leaf-content .view-content.vn-cluster-host{padding:0;overflow:hidden;height:100%}
+.vn-cluster-host > iframe.vn-cluster-frame{display:block;width:100%;height:100%;border:0;background:#030406}
+.vn-inset-probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;box-sizing:border-box}
+body.vn-overlay-open{overflow:hidden}
+.vn-root .vn-universe-canvas{cursor:grab}
+.vn-root .vn-universe-canvas.is-over-node{cursor:pointer}
+.vn-root .vn-universe-canvas.is-grabbing{cursor:grabbing}
+.vn-root .vn-sky-label:not([hidden]){display:block}

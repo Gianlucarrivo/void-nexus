@@ -83,7 +83,7 @@ export class NexusApp {
   private focusReturnKey?:string;
   private reducedQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
   private contrastWarning?:HTMLElement;
-  private immersionBefore?:{parent:Node;next:Node|null;bodyOverflow:string};
+  private immersionBefore?:{parent:Node;next:Node|null};
 
   constructor(private container:HTMLElement,private adapter:Adapter){
     this.root=el('div','vn-root');this.root.setAttribute('aria-label','VOID Nexus');this.root.tabIndex=-1;
@@ -643,8 +643,8 @@ export class NexusApp {
   }
 
   private enterOverlay(){
-    this.immersionBefore={parent:this.root.parentNode!,next:this.root.nextSibling,bodyOverflow:document.body.style.overflow};
-    document.body.append(this.root);document.body.style.overflow='hidden';this.root.classList.add('vn-overlay');
+    this.immersionBefore={parent:this.root.parentNode!,next:this.root.nextSibling};
+    document.body.append(this.root);document.body.classList.add('vn-overlay-open');this.root.classList.add('vn-overlay');
   }
   toggleImmersion(){
     if(this.zen)this.toggleZen();
@@ -652,7 +652,7 @@ export class NexusApp {
     if(this.immersive){this.enterOverlay();this.panel='none';}
     else this.restoreImmersion();this.renderToolbar();this.renderSide();this.onResize();
   }
-  private restoreImmersion(){const state=this.immersionBefore;if(state){state.parent.insertBefore(this.root,state.next&&state.next.parentNode===state.parent?state.next:null);document.body.style.overflow=state.bodyOverflow;this.immersionBefore=undefined;}this.root.classList.remove('vn-overlay','is-immersive');this.immersive=false;}
+  private restoreImmersion(){const state=this.immersionBefore;if(state){state.parent.insertBefore(this.root,state.next&&state.next.parentNode===state.parent?state.next:null);document.body.classList.remove('vn-overlay-open');this.immersionBefore=undefined;}this.root.classList.remove('vn-overlay','is-immersive');this.immersive=false;}
   private onResize(){
     if(this.disposed)return;const width=this.root.clientWidth;this.isNarrow=width<640;
     this.root.classList.toggle('vn-mobile',width<640);this.root.classList.toggle('vn-tablet',width>=640&&width<1024);this.root.classList.toggle('vn-desktop',width>=1024);

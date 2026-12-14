@@ -48,7 +48,7 @@ class NexusSettingTab extends PluginSettingTab {
   constructor(private readonly nexusPlugin: VoidNexusPlugin) { super(nexusPlugin.app, nexusPlugin); }
   display(): void {
     this.containerEl.empty();
-    this.containerEl.createEl('h2', { text: 'VOID Nexus' });
+    new Setting(this.containerEl).setName('VOID Nexus').setHeading();
     this.containerEl.createEl('p', { text: 'Anelli, aspetto, universo, movimento e accessibilità si regolano nella vista Nexus, con anteprima immediata.' });
     new Setting(this.containerEl).setName('Personalizza l’universo').setDesc('Ordine e colori degli anelli, stelle, orbite e qualità grafica.').addButton(button => button.setButtonText('Apri impostazioni').onClick(async () => {
       const view = await this.nexusPlugin.activateView();

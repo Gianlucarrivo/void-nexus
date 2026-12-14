@@ -150,8 +150,8 @@ export class UniverseRenderer {
     this.controls.screenSpacePanning = true;
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    const start = () => { this.interacting = true; this.flight = null; this.canvas.style.cursor = 'grabbing'; this.callbacks.onInteraction(true); this.invalidate(); };
-    const end = () => { this.interacting = false; this.canvas.style.cursor = 'grab'; this.callbacks.onInteraction(false); this.invalidate(); };
+    const start = () => { this.interacting = true; this.flight = null; this.canvas.classList.add('is-grabbing'); this.callbacks.onInteraction(true); this.invalidate(); };
+    const end = () => { this.interacting = false; this.canvas.classList.remove('is-grabbing','is-over-node'); this.callbacks.onInteraction(false); this.invalidate(); };
     const change = () => this.invalidate();
     this.controls.addEventListener('start', start);
     this.controls.addEventListener('end', end);
@@ -224,7 +224,6 @@ export class UniverseRenderer {
     this.coreLabel.style.color = palette.text;
     for (const label of this.labels) {
       label.style.color = palette.text;
-      label.style.background = 'transparent';
       label.style.textShadow = appearance.theme === 'paper' ? 'none' : '0 1px 5px #000';
     }
     this.buildCore();
@@ -251,7 +250,7 @@ export class UniverseRenderer {
   setSelected(id: string | null): void { this.selectedId = id; this.updateProjection(); this.buildContext(); this.buildLinks(); this.buildOrbits(); this.invalidate(); }
   setZen(enabled:boolean):void {
     this.zen=enabled;this.labelLayer.hidden=enabled;
-    this.hoverId=null;this.pointer=null;this.canvas.style.cursor='grab';
+    this.hoverId=null;this.pointer=null;this.canvas.classList.remove('is-grabbing','is-over-node');
     this.invalidate();
   }
   setPaused(paused: boolean): void { if (this.paused === paused) return; this.paused = paused; this.lastFrame = 0; this.invalidate(); }
@@ -699,7 +698,7 @@ export class UniverseRenderer {
   }
 
   private updateLabels(): void {
-    for (const label of this.labels) label.style.display = 'none';
+    for (const label of this.labels) label.hidden = true;
     const projectedCore = this.scratch.set(0, 0, 0).project(this.camera);
     const centerX = (projectedCore.x + 1) * this.width / 2;
     const centerY = (1 - projectedCore.y) * this.height / 2;
@@ -707,9 +706,9 @@ export class UniverseRenderer {
     const focal = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
     this.coreLabel.style.left = `${centerX}px`;
     this.coreLabel.style.top = `${centerY + CORE_RADIUS * this.coreScale * focal / Math.max(1, distance) + 22}px`;
-    this.coreLabel.style.display = projectedCore.z < 1 && !this.selectedId && !this.contextFolderId && centerX > this.insets.left && centerX < this.width - this.insets.right ? '' : 'none';
+    this.coreLabel.hidden = !(projectedCore.z < 1 && !this.selectedId && !this.contextFolderId && centerX > this.insets.left && centerX < this.width - this.insets.right);
     const mode = this.appearance?.labels ?? 'auto';
-    if (mode === 'none' || mode === 'selection') this.coreLabel.style.display='none';
+    if (mode === 'none' || mode === 'selection') this.coreLabel.hidden=true;
     if (mode === 'none') return;
     const prioritized = this.projected.filter(item => mode === 'selection' ? item.node.id === this.selectedId : item.node.id === this.selectedId || mode === 'all' || this.selectedContext.has(item.node.id) || (item.node.kind === 'folder' && item.node.depth < 2) || item.radius > 10 || item.node.id === this.hoverId)
       .sort((a, b) => Number(b.node.id === this.selectedId) - Number(a.node.id === this.selectedId) || Number(this.selectedContext.has(b.node.id)) - Number(this.selectedContext.has(a.node.id)) || Number(b.node.kind === 'folder' && !b.node.parentFolderId) - Number(a.node.kind === 'folder' && !a.node.parentFolderId) || b.radius - a.radius);
@@ -745,7 +744,7 @@ export class UniverseRenderer {
       label.dataset.node=item.node.id;
       label.style.left = `${x}px`;
       label.style.top = `${y}px`;
-      label.style.display = 'block';
+      label.hidden = false;
       label.classList.toggle('is-primary',primary);
       label.style.color = selected ? this.palette.accent : primary && !this.selectedId ? this.colorFor(item.node).lerp(new THREE.Color(this.palette.text),.44).getStyle() : this.palette.text;
       label.style.opacity = selected ? '1' : this.selectedId && !this.selectedContext.has(item.node.id) ? '.53' : (primary ? '1' : '.79');
@@ -784,7 +783,7 @@ export class UniverseRenderer {
 
   private labelAt(clientX:number,clientY:number):string|null {
     for(const label of this.labels){
-      if(label.style.display==='none')continue;
+      if(label.hidden)continue;
       const rect=label.getBoundingClientRect();
       if(clientX>=rect.left && clientX<=rect.right && clientY>=rect.top && clientY<=rect.bottom)
         return label.dataset.node ?? null;
@@ -820,7 +819,7 @@ export class UniverseRenderer {
     const target = this.labelAt(clientX,clientY) ?? hover?.node.id ?? this.ringAt(x,y,4);
     if (this.hoverId !== target) {
       this.hoverId=target;
-      this.canvas.style.cursor = target ? 'pointer' : 'grab';
+      this.canvas.classList.toggle('is-over-node',!!target);
       this.invalidate();
     }
   }
