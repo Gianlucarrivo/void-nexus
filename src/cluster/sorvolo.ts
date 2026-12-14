@@ -5,15 +5,15 @@ import {scene} from './scene';
 export function sorvolo(blocked:()=>boolean,onTakeOver:()=>void){
  let last=performance.now(),running=false,escaped=false;
  const held=new Set<number>();
- const canvas=document.querySelector('canvas')!;
+ const canvas=window.document.querySelector('canvas')!;
  const lifetime=new AbortController(),{signal}=lifetime;
  let grab:{id:number,x:number,y:number,limit:number}|undefined;
  const start=()=>{
-   if(running||document.hidden||!scene.beginFlight())return;
-   running=true;document.body.classList.add('flying');
+   if(running||window.document.hidden||!scene.beginFlight())return;
+   running=true;window.document.body.classList.add('flying');
  };
  const finish=()=>{
-   running=false;scene.endFlight();document.body.classList.remove('flying');
+   running=false;scene.endFlight();window.document.body.classList.remove('flying');
  };
  const activity=(e:Event)=>{
    last=performance.now();
@@ -43,7 +43,7 @@ export function sorvolo(blocked:()=>boolean,onTakeOver:()=>void){
    if(running&&(e.type==='pointermove'||e.type==='pointerup')&&
       Math.hypot(e.clientX-grab.x,e.clientY-grab.y)>=grab.limit){
      running=false;grab=undefined;
-     scene.takeOver(e);onTakeOver();document.body.classList.remove('flying');
+     scene.takeOver(e);onTakeOver();window.document.body.classList.remove('flying');
    }
    if(e.type==='pointercancel'||e.type==='pointerup')grab=undefined;
  };
@@ -51,13 +51,13 @@ export function sorvolo(blocked:()=>boolean,onTakeOver:()=>void){
   window.addEventListener(name,activity,{capture:true,passive:false,signal});
  const suspend=()=>{held.clear();grab=undefined;escaped=false;last=performance.now()};
  window.addEventListener('blur',suspend,{signal});
- document.addEventListener('visibilitychange',suspend,{signal});
+ window.document.addEventListener('visibilitychange',suspend,{signal});
  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',suspend,{signal});
- const timer=setInterval(()=>{
-   if(!canvas.isConnected){clearInterval(timer);lifetime.abort();return}
+ const timer=window.setInterval(()=>{
+   if(!canvas.isConnected){window.clearInterval(timer);lifetime.abort();return}
    if(running)return;
    const now=performance.now();
-   const busy=document.hidden||!innerWidth||!innerHeight||held.size>0||blocked()||!scene.canFly();
+   const busy=window.document.hidden||!innerWidth||!innerHeight||held.size>0||blocked()||!scene.canFly();
    if(mayFly(options.idle,now-last,busy))start();
    else if(busy)last=now;
  },500);

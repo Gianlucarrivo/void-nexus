@@ -1,3 +1,4 @@
+@layer cluster {
 :root{
  color-scheme:dark;--horizon:#f8fbff;--starlight:#e8ecf0;--eclipse:#17191b;--dust:#acb2ba;
  --orbit:#f2f7ff29;--hover:#edf5ff10;--track:#dbe3eb50;--surface:#141619f7;--glass:#101215cf;--paper:#121417da;
@@ -11,7 +12,7 @@
 body{margin:0;background:#030406;color:var(--starlight);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:none;overflow:hidden}
 body,canvas,#labels{position:fixed;inset:0;width:100%;height:100%}
 canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-[hidden],body.zen>:not(canvas){display:none!important}
+
 button,input{color:inherit;border:0;background:transparent;font:inherit;min-width:0;padding:0}
 button{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:32px;min-width:32px;transition:color .18s,background .18s}
 button:hover,button[aria-pressed=true]:not(#edges){color:var(--horizon);background:var(--hover)}
@@ -29,7 +30,7 @@ canvas:focus-visible{outline:1px solid var(--horizon);outline-offset:-1px}
 #labels{pointer-events:none;--horizon:#fff;color:#f4f7fb}
 #vault-name{position:fixed;top:0;left:0;pointer-events:none;max-width:min(36vw,190px);overflow:hidden;
  white-space:nowrap;text-overflow:ellipsis;color:#e5e9efdf;font:500 10px/15px var(--mono);
- letter-spacing:.18em;text-indent:.18em;text-align:center;text-shadow:0 0 4px #000,0 1px 4px #000,0 1px 8px #000}
+ letter-spacing:.18em;padding-inline-start:.18em;text-align:center;text-shadow:0 0 4px #000,0 1px 4px #000,0 1px 8px #000}
 @media(max-width:759px){#vault-name{font-size:9px;letter-spacing:.13em}}
 #labels .tag:hover{background-color:transparent}#labels button{pointer-events:auto}
 .tag{position:absolute;top:0;left:0;display:block;padding:4px 8px;text-align:left;background:radial-gradient(ellipse at center,#04060bca 8%,#04060b9c 46%,transparent 77%);line-height:1.28;text-shadow:0 1px 3px #000,0 0 5px #000,0 1px 8px #000}
@@ -193,7 +194,7 @@ body.empty #info{display:flex;background:var(--surface);padding:5px 8px;text-sha
 #reader .scroll{flex:1;overflow-anchor:none}
 #reader .scroll:focus-visible{outline:1px solid var(--horizon);outline-offset:-1px}
 #veil{position:fixed;inset:0;background:#02061224;z-index:6}
-body.expanded>:is(header,#labels,#vault-name,#info,#path,#refresh-map,#tip){display:none!important}
+
 body.expanded #reader{inset:clamp(18px,6vh,70px) 0;margin:auto;z-index:7;width:min(760px,92vw);height:auto;background:var(--paper);backdrop-filter:blur(2px);box-shadow:0 12px 48px #0005}
 body.expanded #reader .heading{padding:14px 18px 14px clamp(20px,4vw,48px)}
 body.expanded #reader .heading b{font-size:21px;font-weight:540}
@@ -203,7 +204,7 @@ body.expanded article h3{font-size:18px;margin:26px 0 7px}
 body.expanded article p{margin-bottom:16px}
 article li{margin-left:1.05em}
 body.expanded .eyebrow{border-top:1px solid var(--orbit);margin-top:30px;padding-top:22px}
-body.flying>:not(canvas){display:none!important}
+
 body.flying canvas{cursor:none}
 @media(prefers-reduced-motion:no-preference){
  @keyframes reveal{from{opacity:0}to{opacity:1}}
@@ -259,3 +260,8 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
  header.searching #lookup{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){#tune{transition:none}}
+
+}
+[hidden],body.zen>:not(canvas){display:none}
+body.expanded>:is(header,#labels,#vault-name,#info,#path,#refresh-map,#tip){display:none}
+body.flying>:not(canvas){display:none}

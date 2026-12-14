@@ -352,3 +352,21 @@ test('R2 preserves exact case, accents and same-name folders in different parent
   assert.ok(snapshot.folders.some(folder => folder.path === 'studio'));
   adapter.dispose();
 });
+
+test('Cluster uses the Markdown index and never loads attachment records on refresh', async () => {
+  const page = new TFile('Area/Page.md','Page');
+  const image = new TFile('Area/Image.png','image');
+  const host = createHost([page,image]);
+  host.vault.getFiles = () => { throw new Error('Cluster must not enumerate all file types'); };
+  const adapter = new ObsidianAdapter(host.app as unknown as App,host.plugin as unknown as Plugin,true);
+  try {
+    let snapshot = await adapter.load();
+    adapter.subscribe(next => {snapshot=next;});
+    host.vault.trigger('modify',image);
+    host.vault.trigger('modify',page);
+    await settle();
+    assert.deepEqual(snapshot.notes.map(n=>n.path),[page.path]);
+    assert.equal(host.reads(),0);
+    assert.equal(host.savedSnapshots.length,0);
+  } finally {adapter.dispose();}
+});

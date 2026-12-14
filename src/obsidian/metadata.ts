@@ -49,7 +49,7 @@ export function explicitLinks(frontmatter: Record<string, unknown>): string[] {
 export function reliableMetadataId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const id = value.trim();
-  if (!id || id.length > 200 || /[\s\[\]<>/\\]/.test(id)) return null;
+  if (!id || id.length > 200 || /[\s[\]<>/\\]/.test(id)) return null;
   return id;
 }
 
@@ -57,7 +57,7 @@ export function reliableMetadataId(value: unknown): string | null {
 export function assignIdentities(
   files: { path: string; metadataId: unknown }[], saved: Record<string, string>, makeId: () => string,
 ): Record<string, string> {
-  const result: Record<string, string> = Object.create(null);
+  const result: Record<string, string> = Object.create(null) as Record<string,string>;
   const counts = new Map<string, number>();
   for (const file of files) {
     const id = reliableMetadataId(file.metadataId);

@@ -1,3 +1,4 @@
+import {makeElement} from '../dom';
 import {source as host} from './source';
 import {quasar} from './quasar';
 import {roll} from './atmosphere';
@@ -105,10 +106,10 @@ void main(){
  frag=vec4(result,1.);
 }`;
 function engine(){
- const canvas=document.createElement('canvas'),source=document.createElement('canvas'),ctx=source.getContext('2d',{alpha:false})!;
+ const canvas=makeElement('canvas'),source=makeElement('canvas'),ctx=source.getContext('2d',{alpha:false})!;
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});
  if(!gl)return;
- const program=gl.createProgram()!;
+ const program=gl.createProgram();
  for(const [type,src] of [[gl.VERTEX_SHADER,`#version 300 es
  void main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`],[gl.FRAGMENT_SHADER,fs]] as const){
   const shader=gl.createShader(type)!;gl.shaderSource(shader,src);gl.compileShader(shader);
@@ -188,7 +189,7 @@ function annuli(g:CanvasRenderingContext2D,x:number,y:number,r:number,t:number,i
  g.lineWidth=.024;g.strokeStyle=o.tone?color().star:'#fff5df';g.stroke();g.globalCompositeOperation='lighter';
  const random=seed(910);
  for(let i=0;i<160;i++){
-  const rad=1.09+random()**1.5*2.1,d=Math.abs(Math.sin(inc));
+  const rad=1.09+random()**1.5*2.1;
   g.globalAlpha=(.065+random()*.48)*Math.exp(1.1-rad);
   g.lineWidth=.009+random()*.041;g.strokeStyle=rad>1.82?color().rim:tint;g.beginPath();
   const start=t*.63/rad+random()*tau;

@@ -1,3 +1,4 @@
+import {makeElement} from '../dom';
 import {color,options} from './options';
 
 // Both jets share one atlas. Each texel evaluates the same field as the CPU
@@ -39,10 +40,10 @@ void main(){
  frag=vec4(light*(envelope/255.),1.);
 }`;
 export function jetAtlas(noise:Float32Array<ArrayBuffer>){
- const c=document.createElement('canvas');c.width=320;c.height=448;
+ const c=makeElement('canvas');c.width=320;c.height=448;
  const gl=c.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
  if(!gl)return;
- const program=gl.createProgram()!;
+ const program=gl.createProgram();
  for(const [kind,text] of [[gl.VERTEX_SHADER,`#version 300 es
  void main(){vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0.,1.);}`],[gl.FRAGMENT_SHADER,fragment]] as const){
   const shader=gl.createShader(kind)!;gl.shaderSource(shader,text);gl.compileShader(shader);

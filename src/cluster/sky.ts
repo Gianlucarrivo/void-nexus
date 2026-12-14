@@ -1,8 +1,9 @@
+import {makeElement} from '../dom';
 import {palette} from './colors';
 export const tau=Math.PI*2;
 export function seed(n:number){return ()=>{n=Math.imul(n,1664525)+1013904223|0;return (n>>>0)/4294967296}}
 export const clamp=(v:number,a=0,b=1)=>Math.min(b,Math.max(a,v));
-function surface(w:number,h=w){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')!}
+function surface(w:number,h=w){const c=makeElement('canvas');c.width=w;c.height=h;return c.getContext('2d')!}
 const rng=seed(962331),noise=Float32Array.from({length:65536},rng);
 function at(x:number,y:number){return noise[(x&255)+((y&255)<<8)]}
 function n(x:number,y:number){

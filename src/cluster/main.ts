@@ -1,17 +1,18 @@
+import {makeElement,isTarget} from '../dom';
 import {sorvolo} from './sorvolo';
 import {pageReader} from './reader';
 import {headerSearch} from './search';
 import {prefsUI} from './options';
 import {scene} from './scene';
-import {graph,pages,get,groups,children,branch,parent,links,relations,ranked} from './model';
+import {graph,pages,get,groups,children,branch,links,relations,ranked} from './model';
 import {searchNodes} from '../core/graph';
 import {icon} from '../icons';
 import {source,live} from './source';
 import type {CelestialNode} from '../types';
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{
- const v=document.createElement(tag);if(text)v.textContent=text;if(cls)v.className=cls;return v
+ const v=makeElement(tag);if(text)v.textContent=text;if(cls)v.className=cls;return v
 };
-const by=(id:string)=>document.getElementById(id)!;
+const by=(id:string)=>window.document.getElementById(id)!;
 const path=by('path'),reader=by('reader'),dialog=by('dialog'),shade=by('shade');
 const reading=pageReader(reader,by('veil'));
 let current='',zen=false,history:string[]=[],backButton:HTMLButtonElement,previous:HTMLElement|null=null;
@@ -22,7 +23,7 @@ const button=(name:string,ic:string,fn:()=>void,txt='')=>{
 function closeModal(){if(!shade.hidden){shade.hidden=true;dialog.replaceChildren();if(previous?.isConnected)previous.focus({preventScroll:true})}}
 function home(){closeModal();history=[];select('',false)}
 function back(){if(!shade.hidden){closeModal();return}select(history.pop()||'',false)}
-function toggle(){lookup.close();by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');zen=!zen;closeModal();document.body.classList.toggle('zen',zen);scene.zen(zen)}
+function toggle(){lookup.close();by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');zen=!zen;closeModal();window.document.body.classList.toggle('zen',zen);scene.zen(zen)}
 function row(n:CelestialNode,where=false,qty?:string){
  const folder=n.kind!=='note';
  const b=button(n.title,folder?'folder':'planet',()=>select(n.id),n.title);b.className='row '+n.kind;b.dataset.id=n.id;b.title=n.path||'Radice';
@@ -74,7 +75,7 @@ function select(id:string,remember=true){
  reading.shrink();
  lookup.close();closeModal();by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');
  if(remember&&current!==id)history.push(current);
- current=id;path.replaceChildren();reader.hidden=!id;document.body.classList.toggle('reading',!!id);
+ current=id;path.replaceChildren();reader.hidden=!id;window.document.body.classList.toggle('reading',!!id);
  backButton.hidden=!id;
  if(id){
   const n=get(id);
@@ -107,7 +108,7 @@ function dataBlock(){
 const lookup=headerSearch(row);
 function open(){
  lookup.close();
- by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');previous=document.activeElement as HTMLElement;shade.hidden=false;
+ by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');previous=window.document.activeElement as HTMLElement;shade.hidden=false;
 
  const search=el('div','','search'),field=el('input');field.type='search';field.placeholder='Cerca per titolo, alias o percorso';field.setAttribute('aria-label',field.placeholder);
  search.append(icon('search'),field);
@@ -136,8 +137,8 @@ function open(){
  refresh();dialog.querySelector('button')?.focus()
 }
 function mount(){
- if(!pages.length){document.body.classList.add('empty');by('info').textContent='Nessuna nota Markdown'}
- document.querySelector('canvas')!.onkeydown=e=>{if(e.key==='Enter'&&!zen)open()};
+ if(!pages.length){window.document.body.classList.add('empty');by('info').textContent='Nessuna nota Markdown'}
+ window.document.querySelector('canvas')!.onkeydown=e=>{if(e.key==='Enter'&&!zen)open()};
 
  shade.onclick=e=>{if(e.target===shade)closeModal()};
  const info=by('info');
@@ -154,7 +155,7 @@ function mount(){
  actions.append(z,pause,edges);
  const camera=el('div','','camera');
  camera.append(button('Allontana','minus',()=>scene.zoom(.8)),button('Torna al centro','home',home,'Centra'),button('Avvicina','plus',()=>scene.zoom(1.25)));
- document.addEventListener('keydown',e=>{
+ window.document.addEventListener('keydown',e=>{
    if(e.altKey||e.ctrlKey||e.metaKey)return;
    if(e.key==='Escape'){e.preventDefault();if(lookup.visible())lookup.close();else if(zen)toggle();else if(reading.expanded())reading.shrink();else if(!by('prefs').hidden)by('tune').click();else if(!shade.hidden)closeModal();else home();return}
    if(reading.expanded()&&!zen){
@@ -164,21 +165,21 @@ function mount(){
    if(!shade.hidden){
     if(e.key==='Tab'){
      const list=Array.from(dialog.querySelectorAll<HTMLElement>('button,input'));
-     if(!e.shiftKey&&document.activeElement===list.at(-1)){e.preventDefault();list[0].focus()}
-     else if(e.shiftKey&&document.activeElement===list[0]){e.preventDefault();list.at(-1)?.focus()}
+     if(!e.shiftKey&&window.document.activeElement===list.at(-1)){e.preventDefault();list[0].focus()}
+     else if(e.shiftKey&&window.document.activeElement===list[0]){e.preventDefault();list.at(-1)?.focus()}
     }return
    }
-   if(e.target instanceof HTMLSelectElement)return;
-   if(e.target instanceof HTMLInputElement && (e.target.type==='search'||e.key.toLowerCase()!=='z'))return;
+   if(isTarget(e.target,window.HTMLSelectElement))return;
+   if(isTarget(e.target,window.HTMLInputElement) && (e.target.type==='search'||e.key.toLowerCase()!=='z'))return;
    if(e.key.toLowerCase()==='z'&&!e.repeat)toggle();
-   else if(e.key===' '&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();pause.click()}
+   else if(e.key===' '&&!(isTarget(e.target,window.HTMLButtonElement))){e.preventDefault();pause.click()}
    else if(e.key==='+')scene.zoom(1.25);else if(e.key==='-')scene.zoom(.8);
    else if(!zen){if(e.key==='/'){e.preventDefault();lookup.focus()}if(e.key==='Backspace')back();if(e.key==='Home')home()}
  });
  const fly=sorvolo(()=>!shade.hidden||!by('prefs').hidden||lookup.visible()||!!current&&get(current).kind==='note',()=>{
    current='';history=[];zen=false;
    reader.hidden=backButton.hidden=true;path.replaceChildren();
-   document.body.classList.remove('reading','zen');
+   window.document.body.classList.remove('reading','zen');
  });
  const syncFlight=prefsUI(()=>scene.refresh(),fly,()=>scene.canFly(),actions,camera);
  scene.start(id=>select(id),home,toggle,open);

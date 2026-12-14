@@ -1,3 +1,4 @@
+import {makeElement} from '../dom';
 import {jetAtlas} from './jet-gpu';
 import {options as o,color} from './options';
 
@@ -20,7 +21,7 @@ function wave(x:number){
   return noise[k&4095]+(noise[(k+1)&4095]-noise[k&4095])*s*s*(3-2*s)-.5;
 }
 function plasma(){
-  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const c=makeElement('canvas');c.width=w;c.height=h;
   const g=c.getContext('2d')!,im=g.createImageData(w,h),pixels=im.data;
   for(let i=3;i<pixels.length;i+=4)pixels[i]=255;
   return {c,g,im,pixels};

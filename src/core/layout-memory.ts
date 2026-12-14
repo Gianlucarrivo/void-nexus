@@ -3,7 +3,7 @@ import { buildGraph } from './graph';
 
 /** Geometry only. Paths, Markdown, titles and camera state are not copied into this cache. */
 export function saveLayout(graph:GraphModel,options:GraphOptions):LayoutMemory{
-  const nodes:LayoutMemory['nodes']=Object.create(null);
+  const nodes:LayoutMemory['nodes']=Object.create(null) as LayoutMemory['nodes'];
   for(const n of graph.nodes)nodes[n.id]={orbit:{...n.orbit,reason:''},radius:n.radius,envelope:n.envelope,bodyClass:n.bodyClass};
   return {schema:2,bodyScale:options.bodyScale,systemSpacing:options.systemSpacing,thresholds:{...options.thresholds},rings:graph.rings.map(r=>({...r,name:''})),nodes};
 }

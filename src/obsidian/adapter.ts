@@ -2,9 +2,9 @@ import { App, Component, MarkdownRenderer, Notice, Plugin, TFile, TFolder, type 
 import type { Adapter, FolderRecord, NexusSettings, NoteRecord, VaultSnapshot } from '../types';
 import { assignIdentities, explicitLinks, explicitParents, firstText, linkTarget, listValue, metadataAreas, reliableMetadataId, renameIdentities } from './metadata';
 
-const yieldToUi = () => new Promise<void>(resolve => setTimeout(resolve, 0));
-const makeId = (): string => `nexus:${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
-const makeFolderId = (): string => `folder:${globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+const yieldToUi = () => new Promise<void>(resolve => window.setTimeout(resolve, 0));
+const makeId = (): string => `nexus:${window.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+const makeFolderId = (): string => `folder:${window.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
 const parentPath = (path: string): string => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 
 /** Local, read-only view over Vault/MetadataCache. Only Plugin.saveData writes. */
@@ -13,8 +13,8 @@ export class ObsidianAdapter implements Adapter {
   readonly name: string;
   private settings: Partial<NexusSettings> = {};
   private settingsReady?: Promise<void>;
-  private identities: Record<string, string> = Object.create(null);
-  private folderIdentities: Record<string, string> = Object.create(null);
+  private identities: Record<string, string> = Object.create(null) as Record<string,string>;
+  private folderIdentities: Record<string, string> = Object.create(null) as Record<string,string>;
   private folders = new Map<string, FolderRecord>();
   private records = new Map<string, NoteRecord>();
   private fileById = new Map<string, string>();
@@ -24,7 +24,7 @@ export class ObsidianAdapter implements Adapter {
   private subscriptions: [Events, EventRef][] = [];
   private markdownComponents = new Set<Component>();
   private dirty = new Set<string>();
-  private timer?: ReturnType<typeof setTimeout>;
+  private timer?: number;
   private loaded = false;
   private disposed = false;
   private flushing = false;
@@ -58,7 +58,7 @@ export class ObsidianAdapter implements Adapter {
     if (!this.settingsReady) this.settingsReady = (async () => {
       const saved: unknown = await this.plugin.loadData();
       if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-        this.settings = saved as Partial<NexusSettings>;
+        this.settings = saved;
         const values = this.settings.identities;
         if (values && typeof values === 'object') {
           for (const [path, id] of Object.entries(values)) {
@@ -89,7 +89,7 @@ export class ObsidianAdapter implements Adapter {
 
   private persist(): Promise<void> {
     if(this.readOnly)return Promise.resolve();
-    const snapshot = JSON.parse(JSON.stringify({ ...this.settings, identities: this.identities, folderIdentities: this.folderIdentities }));
+    const snapshot = structuredClone({ ...this.settings, identities: this.identities, folderIdentities: this.folderIdentities });
     this.saveQueue = this.saveQueue.catch(() => undefined).then(async () => {
       await this.plugin.saveData(snapshot);
       this.saveError = null;
@@ -97,11 +97,16 @@ export class ObsidianAdapter implements Adapter {
     return this.saveQueue;
   }
 
+  private indexFiles(): TFile[] {
+    // Only Orbite exposes the attachment filter. Cluster needs Markdown alone.
+    return this.readOnly ? this.app.vault.getMarkdownFiles() : this.app.vault.getFiles();
+  }
+
   async load(): Promise<VaultSnapshot> {
     await this.ensureSettings();
     if (this.disposed) return { notes: [], folders: [] };
     this.invalidateSearchResults();
-    const files = this.app.vault.getFiles();
+    const files = this.indexFiles();
     this.refreshIdentities(files);
     this.refreshFolders();
     this.records.clear();
@@ -126,7 +131,7 @@ export class ObsidianAdapter implements Adapter {
     }
     const before = JSON.stringify(this.folderIdentities);
     const noteIds = new Set(Object.values(this.identities));
-    const saved: Record<string, string> = Object.create(null);
+    const saved: Record<string, string> = Object.create(null) as Record<string,string>;
     for (const [path, id] of Object.entries(this.folderIdentities)) if (!noteIds.has(id)) saved[path] = id;
     this.folderIdentities = assignIdentities(entries.map(folder => ({ path: folder.path, metadataId: null })), saved, makeFolderId);
     const next = new Map<string, FolderRecord>();
@@ -142,7 +147,10 @@ export class ObsidianAdapter implements Adapter {
 
   private refreshIdentities(files: TFile[]): Set<string> {
     const previousMetadataIds = new Map(this.metadataIds);
-    const candidates = files.map(file => ({ path: file.path, metadataId: this.app.metadataCache.getFileCache(file)?.frontmatter?.id }));
+    const candidates = files.map(file => {
+      const metadataId:unknown=this.app.metadataCache.getFileCache(file)?.frontmatter?.id;
+      return {path:file.path,metadataId};
+    });
     this.identities = assignIdentities(candidates, this.identities, makeId);
     this.fileById.clear();
     this.metadataIds.clear();
@@ -225,8 +233,8 @@ export class ObsidianAdapter implements Adapter {
 
   private schedule(): void {
     if (!this.loaded || this.disposed || (!this.dirty.size && !this.structureDirty)) return;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => { void this.flush().catch(error => {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => { void this.flush().catch(error => {
       if (!this.saveError) new Notice('VOID Nexus: preferenze o identità non salvate. Riapri la vista e riprova.');
       this.saveError = error instanceof Error ? error : new Error(String(error));
       console.error('VOID Nexus: aggiornamento locale non riuscito', error);
@@ -243,7 +251,7 @@ export class ObsidianAdapter implements Adapter {
       this.structureDirty = false;
       // Rebuild only identity metadata, never file bodies; recalculate records only for dirty files.
       const previousIdentities = JSON.stringify(this.identities);
-      const changedMetadataIds = this.refreshIdentities(this.app.vault.getFiles());
+      const changedMetadataIds = this.refreshIdentities(this.indexFiles());
       const identitiesChanged = previousIdentities !== JSON.stringify(this.identities);
       const foldersChanged = updateStructure ? this.refreshFolders() : false;
       if (updateStructure) {
@@ -262,7 +270,7 @@ export class ObsidianAdapter implements Adapter {
       const paths = [...pendingPaths];
       for (let i = 0; i < paths.length; i++) {
         const file = this.app.vault.getAbstractFileByPath(paths[i]);
-        if (file instanceof TFile) this.records.set(file.path, this.record(file));
+        if (file instanceof TFile && (!this.readOnly || file.extension.toLowerCase()==='md')) this.records.set(file.path, this.record(file));
         else {
           this.records.delete(paths[i]);
           this.explicitReferences.delete(paths[i]);
@@ -425,7 +433,7 @@ export class ObsidianAdapter implements Adapter {
     // A longer substring can only match files that matched the earlier substring.
     // This small cache remains useful even when body-cache eviction would cause a full rescan.
     const files = narrowsPrevious
-      ? previous!.paths.map(path => this.app.vault.getAbstractFileByPath(path)).filter((file): file is TFile => file instanceof TFile && file.extension.toLowerCase() === 'md')
+      ? previous.paths.map(path => this.app.vault.getAbstractFileByPath(path)).filter((file): file is TFile => file instanceof TFile && file.extension.toLowerCase() === 'md')
       : this.app.vault.getMarkdownFiles();
     const result: string[] = [];
     const matchingPaths: string[] = [];
@@ -454,7 +462,7 @@ export class ObsidianAdapter implements Adapter {
     if (this.disposed) return;
     this.disposed = true;
     this.invalidateSearchResults();
-    clearTimeout(this.timer);
+    window.clearTimeout(this.timer);
     for (const [events, ref] of this.subscriptions) events.offref(ref);
     this.subscriptions = [];
     for (const component of this.markdownComponents) component.unload();

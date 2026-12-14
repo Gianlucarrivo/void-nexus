@@ -46,14 +46,23 @@ class NexusView extends ItemView {
 
 class NexusSettingTab extends PluginSettingTab {
   constructor(private readonly nexusPlugin: VoidNexusPlugin) { super(nexusPlugin.app, nexusPlugin); }
+  // Indexed by Obsidian 1.13+. display() also supports older hosts.
+  getSettingDefinitions() {
+    return [{
+      name:'Personalizza l’universo',
+      desc:'Ordine e colori degli anelli, stelle, orbite e qualità grafica.',
+      action:()=>{ void this.openPreferences(); }
+    }];
+  }
+  private async openPreferences() {
+    const view=await this.nexusPlugin.activateView();
+    view?.nexus?.openSettings();
+  }
   display(): void {
+    const [entry]=this.getSettingDefinitions();
     this.containerEl.empty();
     this.containerEl.createEl('p', { text: 'Anelli, aspetto, universo, movimento e accessibilità si regolano nella vista Nexus, con anteprima immediata.' });
-    new Setting(this.containerEl).setName('Personalizza l’universo').setDesc('Ordine e colori degli anelli, stelle, orbite e qualità grafica.').addButton(button => button.setButtonText('Apri impostazioni').onClick(async () => {
-      const view = await this.nexusPlugin.activateView();
-      // The same settings surface serves desktop, mobile and this native entry point.
-      view?.nexus?.openSettings();
-    }));
+    new Setting(this.containerEl).setName(entry.name).setDesc(entry.desc).addButton(button => button.setButtonText('Apri impostazioni').onClick(entry.action));
     this.containerEl.createEl('p', { text: 'Nexus legge i file locali e salva soltanto le proprie preferenze. La compatibilità su dispositivo fisico va verificata per questa versione.' });
   }
 }

@@ -1,3 +1,4 @@
+import {makeElement,isTarget} from '../dom';
 import {returnView} from './return-view';
 import {noteRadius,pageWeight} from './render-profile';
 import {source} from './source';
@@ -9,10 +10,10 @@ import {tau,clamp,glow,firmament,distant,halo} from './sky';
 import type {CelestialNode,Vec3} from '../types';
 import {options as o,color,quality} from './options';
 import {horizon,gpu} from './horizon';
-const canvas=document.querySelector('canvas')!,g=canvas.getContext('2d',{alpha:false})!;
-const vaultName=document.getElementById('vault-name')!;
+const canvas=window.document.querySelector('canvas')!,g=canvas.getContext('2d',{alpha:false})!;
+const vaultName=window.document.getElementById('vault-name')!;
 vaultName.textContent=source.vaultName;
-const layer=document.getElementById('labels')!,tip=document.getElementById('tip')!;
+const layer=window.document.getElementById('labels')!,tip=window.document.getElementById('tip')!;
 const ray=glow("231,240,255",true);
 let white=glow('193,219,255'),fire=glow('255,209,149');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -33,10 +34,10 @@ function resize(){
  orient();canvas.width=W*dpr;canvas.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
 }
 function label(n:CelestialNode){
- const e=document.createElement('button');e.className='tag '+n.kind;e.dataset.id=n.id;
- const title=document.createElement('strong');title.textContent=n.title;e.title=n.title;
- if(n.kind==='note'&&n.title.includes(' · ')){const [name,num]=n.title.split(' · ');title.textContent='';const cut=document.createElement('span');cut.textContent=name;title.append(cut,' · '+num)}
- const sub=document.createElement('span');sub.textContent=n.kind==='note'?'':n.totalNotes+' '+(n.totalNotes===1?'nota':'note');
+ const e=makeElement('button');e.className='tag '+n.kind;e.dataset.id=n.id;
+ const title=makeElement('strong');title.textContent=n.title;e.title=n.title;
+ if(n.kind==='note'&&n.title.includes(' · ')){const [name,num]=n.title.split(' · ');title.textContent='';const cut=makeElement('span');cut.textContent=name;title.append(cut,' · '+num)}
+ const sub=makeElement('span');sub.textContent=n.kind==='note'?'':n.totalNotes+' '+(n.totalNotes===1?'nota':'note');
  e.append(title,sub);e.setAttribute('aria-label',n.title+(sub.textContent?', '+sub.textContent:''));
  e.onclick=()=>{if(n.id!==focus||chosen)act(n.id)};
  layer.append(e);names.set(n.id,e);
@@ -92,7 +93,7 @@ function marker(id:string){
 }
 function orient(){
  leftPanel=panel&&!mobile&&anchorX>.5;upperPanel=panel&&mobile&&anchorY>.51;
- document.body.classList.toggle('west-panel',leftPanel);document.body.classList.toggle('upper-panel',upperPanel);
+ window.document.body.classList.toggle('west-panel',leftPanel);window.document.body.classList.toggle('upper-panel',upperPanel);
 }
 // One continuous world. Containment never changes the coordinates during selection.
 let hovered:HTMLElement|null=null;
@@ -101,12 +102,12 @@ function clusterOf(id:string){
 }
 // Use the same preview for labels, reader rows and inline search results.
 // A replaced row can disappear without ever receiving pointerout.
-document.addEventListener('pointerover',e=>{
- if(e.pointerType==='touch'||!(e.target instanceof Element))return;
+window.document.addEventListener('pointerover',e=>{
+ if(e.pointerType==='touch'||!(isTarget(e.target,window.Element)))return;
  hovered=e.target.closest<HTMLElement>('.tag[data-id],.row[data-id]');wake();
 });
-document.addEventListener('pointerout',e=>{
- if(hovered&&(!(e.relatedTarget instanceof Node)||!hovered.contains(e.relatedTarget))){hovered=null;wake()}
+window.document.addEventListener('pointerout',e=>{
+ if(hovered&&(!(isTarget(e.relatedTarget,window.Node))||!hovered.contains(e.relatedTarget))){hovered=null;wake()}
 });
 window.addEventListener('blur',()=>{hovered=null;hot='';wake()});
 // Only sibling folders share this fade. The selected folder's own notes
@@ -134,7 +135,7 @@ function previewBranch(id:string,rate:number){
    if(target===1&&Math.abs(gain-1)<.001)branchLight.delete(k);
    else branchLight.set(k,gain);
  }
- for(const row of document.querySelectorAll<HTMLElement>('#reader .row.folder,#matches .row.folder')){
+ for(const row of window.document.querySelectorAll<HTMLElement>('#reader .row.folder,#matches .row.folder')){
    const gain=branchLight.get(row.dataset.id!)??1;
    row.style.opacity=gain<1?String(gain):'';
  }
@@ -207,7 +208,7 @@ function update(dt:number){
  const R=Math.max(9,extent*(mobile?.146:.131))*o.radius*.01;
  progress=lerp(progress,focus?1:0);
  const selected=index.get(chosen),linked=links.get(chosen);
- const reading=!!chosen&&!zen&&document.body.classList.contains('expanded');
+ const reading=!!chosen&&!zen&&window.document.body.classList.contains('expanded');
  const candidates=focus?visibleByGroup.get(focus)??[]:points;
  for(const p of points){
    const h=hubs.get(p.root)!;
@@ -317,7 +318,7 @@ function draw(){
  g.globalCompositeOperation='source-over';g.globalAlpha=1;
  horizon(g,holeX,holeY,blackR,time,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
  g.globalCompositeOperation='lighter';
- const target=chosen&&!zen&&document.body.classList.contains('expanded')?'':chosen;
+ const target=chosen&&!zen&&window.document.body.classList.contains('expanded')?'':chosen;
  const active=links.get(target);
  function lit(p:typeof points[number]){return !!target&&(p.v.id===target||p.ancestry.includes(target)||active?.has(p.v.id))}
  function segment(a:typeof points[number],b:typeof points[number]){
@@ -426,20 +427,20 @@ function nearest(x:number,y:number){
 const restore=returnView();
 for(const name of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown','input','change','click','scroll','resize'])
  window.addEventListener(name,()=>restore.activity(performance.now()),{passive:true,capture:true});
-document.addEventListener('visibilitychange',()=>restore.activity(performance.now()));
+window.document.addEventListener('visibilitychange',()=>restore.activity(performance.now()));
 let dirtyUntil=0,rocketTime=0;
 const wake=()=>{dirtyUntil=performance.now()+1650};
 for(const name of ['keydown','pointermove','pointerleave','pointerup','click','resize','wheel'])window.addEventListener(name,wake,{passive:true,capture:true});
 reduced.addEventListener('change',wake);
 function frame(now:number){
  if(!canvas.isConnected)return;
- const pose=restore.sample(now,o.returnDelay,!!flight||!!pointers.size||document.hidden||still,
+ const pose=restore.sample(now,o.returnDelay,!!flight||!!pointers.size||window.document.hidden||still,
    reduced.matches,yaw,tilt,panX,panY,goal);
  if(pose){
    ({yaw,tilt,panX,panY,zoom:goal}=pose);wake();
    if(!focus)zoom=goal;
  }
- if(started&&(still||reduced.matches)&&now>dirtyUntil){last=now;requestAnimationFrame(frame);return}
+ if(started&&(still||reduced.matches)&&now>dirtyUntil){last=now;window.requestAnimationFrame(frame);return}
  const dt=clamp((now-last)/1000,0,.09);last=now;
  if(!still&&!reduced.matches){
    time+=dt*o.velocity*.01;
@@ -448,7 +449,7 @@ function frame(now:number){
  }
  update(dt);
  draw();placeNames();
- requestAnimationFrame(frame);
+ window.requestAnimationFrame(frame);
 }
 const pointers=new Map<number,[number,number]>();
 let pan=false,twist=0,drag=false,px=0,py=0,bx=0,by=0,dist=0;
@@ -495,7 +496,7 @@ canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onwheel=e=>{e.preventDefault();scene.zoom(Math.exp(-clamp(e.deltaY,-150,150)*.0027))};
 export const scene={
  start(select:typeof act,reset:typeof home,zenToggle:typeof toggle,stats:typeof summary){
-  if(location.search.includes('inspect=1'))Object.assign(window,{clusterProbe:scene.inspect});
+  if(location.search.includes('inspect=1'))Object.assign(window,{clusterProbe:()=>scene.inspect()});
   act=select;home=reset;toggle=zenToggle;summary=stats;resize();window.addEventListener('resize',resize);labels();frame(performance.now());
  },
  set(id:string,withPanel:boolean){

@@ -14,7 +14,7 @@ export function pageReader(reader:HTMLElement,veil:HTMLElement){
    const ratio=anchor?(top-anchor.getBoundingClientRect().top)/Math.max(1,anchor.offsetHeight):0;
    const before=box.scrollTop;
    if(on)saved=before;
-   expanded=on;veil.hidden=!on;document.body.classList.toggle('expanded',on);
+   expanded=on;veil.hidden=!on;window.document.body.classList.toggle('expanded',on);
    const name=on?'Riduci pagina':'Espandi pagina';
    control.title=name;control.setAttribute('aria-label',name);control.setAttribute('aria-expanded',String(on));
    control.replaceChildren(icon(on?'shrink':'expand'));

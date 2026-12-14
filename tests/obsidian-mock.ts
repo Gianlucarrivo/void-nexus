@@ -1,4 +1,6 @@
 /** Test double for the public Obsidian APIs used by the adapter. Never bundled in the plugin. */
+// Provide browser timers to the adapter when the test runner is Node.
+if(typeof window==='undefined')Object.defineProperty(globalThis,'window',{value:globalThis,configurable:true});
 export class Events {
   private listeners = new Map<string, Set<(...args: any[]) => void>>();
   on(name: string, callback: (...args: any[]) => void): { name: string; callback: (...args: any[]) => void } {
@@ -101,7 +103,11 @@ export function createHost(files: TFile[], metadata: Record<string, Record<strin
     for (const key of [...store.keys()]) if (key.startsWith(`${path}/`)) store.delete(key);
     syncTree(); vault.trigger('delete', folder);
   }
-  const app = { vault, metadataCache: cache, workspace: { getLeaf: () => ({ openFile: async (file: TFile) => { opened.push(file.path); } }) } };
+  const preferences=new Map<string,unknown>();
+  const app = {
+    loadLocalStorage:(key:string)=>preferences.get(key)??null,
+    saveLocalStorage:(key:string,data:unknown)=>preferences.set(key,structuredClone(data)),
+    vault, metadataCache: cache, workspace: { getLeaf: () => ({ openFile: async (file: TFile) => { opened.push(file.path); } }) } };
   const plugin = { loadData: async () => saved, saveData: async (data: unknown) => { saved = JSON.parse(JSON.stringify(data)); savedSnapshots.push(saved); } };
   return { app, plugin, vault, cache, store, folders, frontmatter, opened, savedSnapshots, addFolder, renameFolder, deleteFolder,
     setSaved: (value: unknown) => { saved = value; }, reads: () => contentReads };

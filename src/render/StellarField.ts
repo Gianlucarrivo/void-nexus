@@ -66,7 +66,8 @@ export class StellarField {
     this.galaxy.rotation.x=THREE.MathUtils.degToRad((appearance?.tilt??28)-28);
     for(const material of this.materials) {
       if(material.uniforms.uPixelRatio) material.uniforms.uPixelRatio.value=pixelRatio;
-      if(material.uniforms.uBackground) material.uniforms.uBackground.value.set(background).convertLinearToSRGB();
+      const color:unknown=material.uniforms.uBackground?.value;
+      if(color instanceof THREE.Color)color.set(background).convertLinearToSRGB();
     }
   }
 

@@ -9,7 +9,7 @@ const viewHTML=shell.replace('/*css*/',()=>css).replace('<!--demo-entry-->','');
 // including all DOM constructors used for instanceof and every timer.
 // Read viewport dimensions lazily so resizing does not require remounting.
 const props=['document','innerWidth','innerHeight','devicePixelRatio','location',
- 'localStorage','performance','Node','Element','HTMLOptionElement',
+ 'performance','Node','Element','HTMLOptionElement',
  'HTMLInputElement','HTMLSelectElement','HTMLButtonElement','HTMLCanvasElement',
  'HTMLElement','PointerEvent','KeyboardEvent','MutationObserver','AbortController','Option','Path2D'];
 const methods=['setInterval','clearInterval','setTimeout','clearTimeout','matchMedia','requestAnimationFrame'];

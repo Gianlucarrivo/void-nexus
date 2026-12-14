@@ -17,17 +17,21 @@ Apri la palette dei comandi e scegli **VOID Nexus → Apri Cluster**. Trascina p
 
 Il comando **Apri universo** offre una seconda vista, Orbite, con anelli per cartella, filtri e allegati. Le due viste hanno impostazioni separate.
 
-## Installazione manuale
+## Installazione
+
+La [scheda della community](https://community.obsidian.md/plugins/void-nexus) contiene la versione pubblica e il rapporto dei controlli automatici.
+
+### Installazione manuale
 
 Richiede Obsidian 1.8.0 o successivo. Scarica `main.js`, `manifest.json` e `styles.css` dalla [release](https://github.com/Gianlucarrivo/void-nexus/releases/latest). Copia i tre file in `.obsidian/plugins/void-nexus/` nel vault, adattando il percorso se hai personalizzato la cartella di configurazione. Riapri Obsidian e abilita VOID Nexus nei plugin della community.
 
 ## Dati e compatibilità
 
-Il plugin usa l’indice locale di Obsidian. In Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
+Per costruire la mappa, Cluster chiede a Obsidian l’elenco delle note Markdown e delle cartelle. Orbite elenca anche gli allegati per renderli disponibili nel filtro dedicato. In Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
 
-Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Cluster salva le impostazioni grafiche nella memoria locale del dispositivo. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
+Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Dalla 0.8.8 Cluster salva le impostazioni grafiche sul dispositivo tramite le API di Obsidian, separatamente per ogni vault. Al primo avvio le preferenze condivise delle versioni precedenti non vengono importate e restano intatte. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
 
-Il plugin funziona offline, senza account aggiuntivi, telemetria, pubblicità o servizi remoti. La lente completa richiede WebGL 2. In sua assenza Cluster usa una proiezione Canvas semplificata. La versione 0.8.7 è stata verificata in browser e con API Obsidian simulate. Le prestazioni su dispositivi mobili fisici e il comportamento nell’app nativa restano da verificare.
+Il plugin funziona offline, senza account aggiuntivi, telemetria, pubblicità o servizi remoti. La lente completa richiede WebGL 2. In sua assenza Cluster usa una proiezione Canvas semplificata. La versione 0.8.8 è stata verificata in browser e con API Obsidian simulate. Le prestazioni su dispositivi mobili fisici e il comportamento nell’app nativa restano da verificare.
 
 ## Sviluppo
 

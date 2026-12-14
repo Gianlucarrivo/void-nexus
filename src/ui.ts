@@ -1,3 +1,4 @@
+import {makeElement} from './dom';
 import type { Adapter, Appearance, CameraState, CelestialNode, Filters, GraphModel, NexusSettings, NoteRecord, Palette, RendererStats, ThemeName, VaultSnapshot, RingPreference } from './types';
 import { buildGraph, calibrateThresholds, defaultFilters, filterNodes, searchNodes } from './core/graph';
 import { restoreLayout, saveLayout } from './core/layout-memory';
@@ -6,7 +7,7 @@ import { areaColor, contrast, DEFAULT_APPEARANCE, mergeSettings, paletteFor, PAL
 import { icon, wordmark } from './icons';
 
 const THEME_NAMES:Record<ThemeName,string>={void:'VOID',eclipse:'Eclipse',aurora:'Aurora',paper:'Paper'};
-const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text?:string):HTMLElementTagNameMap[K]=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text?:string):HTMLElementTagNameMap[K]=>{const e=makeElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const text=(tag:keyof HTMLElementTagNameMap,value:string,cls='')=>el(tag,cls,value);
 const fmtBytes=(n:number)=>n<1024?`${n} B`:`${(n/1024).toLocaleString('it-IT',{maximumFractionDigits:1})} KiB`;
 const plural=(n:number,one:string,many:string)=>`${n.toLocaleString('it-IT')} ${n===1?one:many}`;
@@ -23,6 +24,7 @@ type Panel='none'|'folders'|'filters'|'list'|'settings'|'help';
 
 export class NexusApp {
   readonly root:HTMLDivElement;
+  private get pane(){return this.root.ownerDocument.defaultView??window}
   private scene:HTMLDivElement;
   private top:HTMLDivElement;
   private left:HTMLDivElement;
@@ -71,9 +73,9 @@ export class NexusApp {
   private contentMatches:string[]=[];
   private searchSeq=0;
   private markdownSeq=0;
-  private saveTimer?:ReturnType<typeof setTimeout>;
-  private searchTimer?:ReturnType<typeof setTimeout>;
-  private toastTimer?:ReturnType<typeof setTimeout>;
+  private saveTimer?:number;
+  private searchTimer?:number;
+  private toastTimer?:number;
   private cleanupMarkdown?:()=>void;
   private unsub?:()=>void;
   private resizeObserver?:ResizeObserver;
@@ -103,17 +105,17 @@ export class NexusApp {
     this.buildTop();this.renderToolbar();this.applyTheme();
     const sig=this.eventController.signal;
     this.root.addEventListener('keydown',e=>this.onKey(e),{signal:sig});
-    if(this.adapter.mode==='demo')document.addEventListener('keydown',e=>{
-      if(e.target===document.body)this.onKey(e);
+    if(this.adapter.mode==='demo')this.root.ownerDocument.addEventListener('keydown',e=>{
+      if(e.target===this.root.ownerDocument.body)this.onKey(e);
     },{signal:sig});
     this.root.addEventListener('pointerdown',e=>{
       const hit=e.target as HTMLElement;
       if(!this.commands.hidden&&!this.commands.contains(hit)&&!hit.closest('[data-action="more"]'))this.showCommands(false);
       if(!this.top.contains(e.target as Node)){this.searchResults.hidden=true;}},{signal:sig});
     this.reducedQuery.addEventListener('change',()=>this.updateMotion(),{signal:sig});
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.persistNow();},{signal:sig});
+    this.root.ownerDocument.addEventListener('visibilitychange',()=>{if(this.root.ownerDocument.hidden)void this.persistNow();},{signal:sig});
     this.resizeObserver=new ResizeObserver(()=>this.onResize());this.resizeObserver.observe(this.root);
-    this.themeObserver=new MutationObserver(()=>{if(this.settings.appearance.followObsidian)this.applyAppearance(false);});this.themeObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+    this.themeObserver=new MutationObserver(()=>{if(this.settings.appearance.followObsidian)this.applyAppearance(false);});this.themeObserver.observe(this.root.ownerDocument.body,{attributes:true,attributeFilter:['class']});
     try{
       this.settings=mergeSettings(await this.adapter.loadSettings());
       this.filters={...defaultFilters(),...(this.settings.view?.filters??{})};
@@ -198,7 +200,7 @@ export class NexusApp {
       if(e.key==='Enter'){const id=this.searchResults.querySelector<HTMLButtonElement>('button[data-note]')?.dataset.note;if(id){e.preventDefault();this.chooseSearch(id);}}
       if(e.key==='Escape'){e.stopPropagation();this.searchResults.hidden=true;this.query=this.searchInput.value='';this.runSearch();this.updateMotion();this.searchInput.blur();this.scene.focus();}
     });
-    this.searchResults.addEventListener('keydown',e=>{const buttons=[...this.searchResults.querySelectorAll<HTMLButtonElement>('button')];const i=buttons.indexOf(document.activeElement as HTMLButtonElement);if(e.key==='ArrowDown'){e.preventDefault();buttons[Math.min(i+1,buttons.length-1)]?.focus();}if(e.key==='ArrowUp'){e.preventDefault();if(i===0)this.searchInput.focus();else buttons[i-1]?.focus();}},{signal:this.eventController.signal});
+    this.searchResults.addEventListener('keydown',e=>{const buttons=[...this.searchResults.querySelectorAll<HTMLButtonElement>('button')];const i=buttons.indexOf(this.root.ownerDocument.activeElement as HTMLButtonElement);if(e.key==='ArrowDown'){e.preventDefault();buttons[Math.min(i+1,buttons.length-1)]?.focus();}if(e.key==='ArrowUp'){e.preventDefault();if(i===0)this.searchInput.focus();else buttons[i-1]?.focus();}},{signal:this.eventController.signal});
     const searchWrap=el('div','vn-search-wrap');searchWrap.append(search,this.searchResults);
     const mode=text('span',this.adapter.mode==='demo'?'Demo':'Locale','vn-mode');mode.title=this.adapter.mode==='demo'?'Dati simulati; nessun accesso al vault':'Dati del vault locale';
     const menu=button('Aiuto e comandi','help',()=>this.openPanel('help'),'vn-icon-button vn-top-help');
@@ -234,7 +236,7 @@ export class NexusApp {
     if(show)this.commands.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({preventScroll:true});
   }
   private renderToolbar(){
-    const active=document.activeElement instanceof HTMLElement&&this.toolbar.contains(document.activeElement)?document.activeElement.dataset.action:undefined;
+    const active=this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement&&this.toolbar.contains(this.root.ownerDocument.activeElement)?this.root.ownerDocument.activeElement.dataset.action:undefined;
     this.toolbar.replaceChildren();this.commands.replaceChildren();this.commands.hidden=true;
     for(const key of ['settings','folders','help'])this.top.querySelector('[data-action="'+key+'"]')?.setAttribute('aria-pressed',String(this.panel===key));
     const action=(key:string,label:string,glyph:string,fn:()=>void,caption=false)=>{
@@ -298,7 +300,7 @@ export class NexusApp {
   selectNote(id:string|null,remember=true){
     if(id===null){this.closeInspector();return;}
     const node=this.graph?.byId.get(id);if(!node){this.showToast('L’elemento non è più disponibile.');return;}
-    const active=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
+    const active=this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement?this.root.ownerDocument.activeElement:undefined;
     if(active&&this.searchResults.contains(active))this.rememberFocus(this.searchInput);
     else if(active?.classList.contains('vn-note-row'))this.rememberFocus(this.toolbar.querySelector<HTMLElement>('[data-action="more"]')??this.scene);
     else if(!active||!this.inspector.contains(active))this.rememberFocus(active??this.scene);
@@ -312,7 +314,7 @@ export class NexusApp {
   }
   exploreFolder(id:string,remember=true){
     const node=this.graph?.byId.get(id);if(!node||!['folder','root'].includes(node.kind))return;
-    const active=document.activeElement instanceof HTMLElement?document.activeElement:undefined;if(active&&this.searchResults.contains(active))this.rememberFocus(this.searchInput);else if(active&&this.side.contains(active))this.rememberFocus(this.root.querySelector<HTMLElement>('[data-action=folders]')??this.scene);else if(active&&!this.inspector.contains(active))this.rememberFocus(active);
+    const active=this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement?this.root.ownerDocument.activeElement:undefined;if(active&&this.searchResults.contains(active))this.rememberFocus(this.searchInput);else if(active&&this.side.contains(active))this.rememberFocus(this.root.querySelector<HTMLElement>('[data-action=folders]')??this.scene);else if(active&&!this.inspector.contains(active))this.rememberFocus(active);
     if(remember)this.remember();this.contextFolderId=id;this.selectedId=id;this.overview=false;this.reading=false;this.details=false;this.readerScroll=0;this.expanded=false;this.panel='none';
     this.revealNode(node);this.renderer?.setContext(id);this.renderer?.setSelected(id);
     this.renderSide();this.renderInspector();this.renderCrumbs();this.renderToolbar();this.updateMotion();this.onResize();this.renderer?.focus(id,!this.reduceMotion);this.persistSoon();
@@ -362,7 +364,7 @@ export class NexusApp {
   private folderColor(id:string){const n=this.graph?.byId.get(id);return this.settings.ringPreferences[n?.ringId??id]?.color??areaColor(n?.area??n?.title??id,this.effectiveAppearance);}
 
   private renderInspector(){
-    const active=document.activeElement instanceof HTMLElement&&this.inspector.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null;
+    const active=this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement&&this.inspector.contains(this.root.ownerDocument.activeElement)?this.root.ownerDocument.activeElement.getAttribute('aria-label'):null;
     this.cleanupMarkdown?.();this.cleanupMarkdown=undefined;this.markdownSeq++;this.inspector.replaceChildren();this.inspector.hidden=!this.selectedId;
     const n=this.selectedId?this.graph?.byId.get(this.selectedId):undefined;if(!n)return;
     const folder=n.kind==='folder'||n.kind==='root',note=n.kind==='note';
@@ -448,7 +450,7 @@ export class NexusApp {
       if(!line.trim())continue;
       if(line.startsWith('> ')){target.append(text('blockquote',line.slice(2)));continue;}
       const match=line.match(/^(#{1,4})\s+(.+)$/);const p=match?el(match[1].length<3?'h3':'h4'):line.startsWith('- ')?el('p','vn-md-list'):el('p');const value=match?match[2]:line.replace(/^- /,'');
-      const parts=value.split(/(\[\[[^\]]+\]\])/g);for(const part of parts){if(part.startsWith('[[')){const raw=part.slice(2,-2);const [link,label]=raw.split('|');const n=this.notes.find(n=>n.id===link||n.title===link||n.path.replace(/\.md$/,'')===link);if(n)p.append(button(label??n.title,'',()=>this.selectNote(n.id),'vn-inline-link',true));else p.append(document.createTextNode(label??link));}else p.append(document.createTextNode(part.replace(/\*\*/g,'')));}target.append(p);
+      const parts=value.split(/(\[\[[^\]]+\]\])/g);for(const part of parts){if(part.startsWith('[[')){const raw=part.slice(2,-2);const [link,label]=raw.split('|');const n=this.notes.find(n=>n.id===link||n.title===link||n.path.replace(/\.md$/,'')===link);if(n)p.append(button(label??n.title,'',()=>this.selectNote(n.id),'vn-inline-link',true));else p.append(this.root.ownerDocument.createTextNode(label??link));}else p.append(this.root.ownerDocument.createTextNode(part.replace(/\*\*/g,'')));}target.append(p);
     }
   }
   private async openSelected(){if(!this.selectedId)return;try{await this.adapter.openNote(this.selectedId);}catch(e){this.showToast(this.errorMessage(e));}}
@@ -461,10 +463,10 @@ export class NexusApp {
     if(!visible(target)&&this.focusReturnKey){const key=this.focusReturnKey;target=[...this.root.querySelectorAll<HTMLElement>('[data-action],[aria-label]')].find(e=>visible(e)&&(key.startsWith('action:')?e.dataset.action===key.slice(7):e.getAttribute('aria-label')===key.slice(6)));}
     (visible(target)?target!:this.scene).focus({preventScroll:true});
   }
-  private openPanel(panel:Panel){this.rememberFocus(document.activeElement instanceof HTMLElement?document.activeElement:undefined);this.panel=this.panel===panel?'none':panel;this.searchResults.hidden=true;if(this.isNarrow&&this.panel!=='none'){this.overview=false;this.inspector.hidden=true;}this.renderSide();this.renderToolbar();this.updateMotion();this.onResize();if(this.panel!=='none')this.side.querySelector<HTMLElement>('button, input, select')?.focus();else this.restoreFocus();}
+  private openPanel(panel:Panel){this.rememberFocus(this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement?this.root.ownerDocument.activeElement:undefined);this.panel=this.panel===panel?'none':panel;this.searchResults.hidden=true;if(this.isNarrow&&this.panel!=='none'){this.overview=false;this.inspector.hidden=true;}this.renderSide();this.renderToolbar();this.updateMotion();this.onResize();if(this.panel!=='none')this.side.querySelector<HTMLElement>('button, input, select')?.focus();else this.restoreFocus();}
   private closePanel(){this.panel='none';this.renderSide();this.renderToolbar();this.updateMotion();this.onResize();this.restoreFocus();}
   private renderSide(){
-    const active=document.activeElement instanceof HTMLElement&&this.side.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null;
+    const active=this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement&&this.side.contains(this.root.ownerDocument.activeElement)?this.root.ownerDocument.activeElement.getAttribute('aria-label'):null;
     this.side.replaceChildren();this.side.hidden=this.panel==='none';this.side.dataset.panel=this.panel;
     if(this.panel==='none')return;
     const title={folders:'Cartelle',filters:'Filtri',list:'Pagine e cartelle',settings:'Personalizza',help:'Muoversi in VOID'}[this.panel];const header=el('div','vn-panel-heading');header.append(heading(title),button('Chiudi pannello','close',()=>this.closePanel()));this.side.append(header);
@@ -525,7 +527,10 @@ export class NexusApp {
   }
   private searchAll():CelestialNode[]{if(!this.graph)return[];const m=searchNodes(this.graph,this.query);const set=new Set(m.map(n=>n.id));for(const id of this.contentMatches){const n=this.graph.byId.get(id);if(n&&!set.has(id)){m.push(n);set.add(id);}}return m;}
   private runSearch(){
-    if(this.searchTimer)clearTimeout(this.searchTimer);this.contentMatches=[];const seq=++this.searchSeq;this.renderSearch();if(this.contentSearch&&this.query.trim().length>1&&this.adapter.searchContent){this.searchTimer=setTimeout(async()=>{try{const ids=await this.adapter.searchContent!(this.query.trim());if(seq!==this.searchSeq||this.disposed)return;this.contentMatches=ids;this.renderSearch();if(this.panel==='list')this.renderSide();}catch(e){this.showToast(this.errorMessage(e));}},250);}
+    if(this.searchTimer)window.clearTimeout(this.searchTimer);this.contentMatches=[];const seq=++this.searchSeq;this.renderSearch();if(this.contentSearch&&this.query.trim().length>1&&this.adapter.searchContent){const search=this.adapter.searchContent.bind(this.adapter);
+      this.searchTimer=window.setTimeout(()=>{void search(this.query.trim()).then(ids=>{if(seq!==this.searchSeq||this.disposed)return;this.contentMatches=ids;this.renderSearch();if(this.panel==='list')this.renderSide();}).catch((e:unknown)=>{
+        if(seq===this.searchSeq&&!this.disposed)this.showToast(this.errorMessage(e));
+      });},250);}
   }
   private renderSearch(){
     this.searchResults.replaceChildren();this.searchResults.hidden=!this.query.trim()||!this.graph;if(this.searchResults.hidden)return;
@@ -551,7 +556,7 @@ export class NexusApp {
       body.append(heading('Tema',3));const themes=el('div','vn-theme-grid');
       for(const name of Object.keys(PALETTES) as ThemeName[]){const p=PALETTES[name];const b=button(THEME_NAMES[name],'',()=>{a.theme=name;a.followObsidian=false;this.applyAppearance();this.renderSide();},'vn-theme-choice');const swatch=el('span','vn-theme-preview');swatch.style.background=p.background;swatch.style.color=p.disk;swatch.append(icon('home'));b.append(swatch,text('span',THEME_NAMES[name]));b.setAttribute('aria-pressed',String(a.theme===name&&!a.followObsidian));themes.append(b);}body.append(themes,toggle('Segui il tema Obsidian',a.followObsidian,v=>{a.followObsidian=v;this.applyAppearance();}));
       body.append(heading('Cielo',3),this.range('Densità delle stelle',a.stars,0,1,.05,v=>{a.stars=v;this.applyAppearance();},'%'),this.range('Luminosità delle stelle',a.starBrightness,0,1.5,.05,v=>{a.starBrightness=v;this.applyAppearance();}),this.range('Polvere galattica',a.dust,0,1,.05,v=>{a.dust=v;this.applyAppearance();},'%'),this.range('Aloni luminosi',a.glow,0,1.5,.05,v=>{a.glow=v;this.applyAppearance();}));
-      const details=el('details','vn-setting-details');details.append(text('summary','Colori della scena e dei pannelli'));const palette=paletteFor(a,document.body.classList.contains('theme-light'));const names:Record<keyof Palette,string>={background:'Sfondo',surface:'Pannelli',text:'Testo',muted:'Testo secondario',accent:'Selezione',border:'Controlli',orbit:'Orbite',link:'Collegamenti',blackHole:'Buco nero',disk:'Disco'};for(const [key,name]of Object.entries(names))details.append(this.colorControl(name,palette[key as keyof Palette],color=>{a.paletteOverrides[key as keyof Palette]=color;this.applyAppearance();}));body.append(details);
+      const details=el('details','vn-setting-details');details.append(text('summary','Colori della scena e dei pannelli'));const palette=paletteFor(a,this.root.ownerDocument.body.classList.contains('theme-light'));const names:Record<keyof Palette,string>={background:'Sfondo',surface:'Pannelli',text:'Testo',muted:'Testo secondario',accent:'Selezione',border:'Controlli',orbit:'Orbite',link:'Collegamenti',blackHole:'Buco nero',disk:'Disco'};for(const [key,name]of Object.entries(names))details.append(this.colorControl(name,palette[key as keyof Palette],color=>{a.paletteOverrides[key as keyof Palette]=color;this.applyAppearance();}));body.append(details);
       this.contrastWarning=el('p','vn-contrast-warning');body.append(this.contrastWarning);this.updateContrastWarning();
       body.append(heading('Preset di aspetto',3));const namesSaved=Object.keys(this.settings.presets);if(namesSaved.length)body.append(field('Preset salvati',select([['','Scegli un preset'],...namesSaved.map(n=>[n,n] as [string,string])],'',name=>{if(name){this.settings.appearance=sanitizeAppearance(this.settings.presets[name]);this.applyAppearance(true);this.renderSide();}})));
       const nameInput=el('input');nameInput.type='text';nameInput.placeholder='Nome del preset';nameInput.maxLength=80;body.append(field('Salva le impostazioni attuali',nameInput),button('Salva preset','check',()=>{const name=nameInput.value.trim();if(!name||['__proto__','constructor','prototype'].includes(name)){nameInput.focus();this.showToast('Scegli un nome per il preset.');return;}this.settings.presets[name]=structuredClone(a);this.persistSoon();this.showToast('Preset “'+name+'” salvato.');this.renderSide();},'vn-button',true));
@@ -607,12 +612,15 @@ export class NexusApp {
     if(this.appearanceTab==='Accessibilità'){a.reducedMotion=d.reducedMotion;a.quality=d.quality;}
     this.applyAppearance(true);this.renderSide();
   }
-  private applyTheme(){const p=paletteFor(this.settings.appearance,document.body.classList.contains('theme-light'));for(const [key,value]of Object.entries(p))this.root.style.setProperty(`--vn-${key.replace(/[A-Z]/g,m=>`-${m.toLowerCase()}`)}`,value);this.root.dataset.theme=this.settings.appearance.followObsidian?(document.body.classList.contains('theme-light')?'paper':'void'):this.settings.appearance.theme;}
-  private get effectiveAppearance():Appearance{const a=this.settings.appearance;return a.followObsidian?{...a,theme:document.body.classList.contains('theme-light')?'paper':'void'}:a;}
-  private applyAppearance(layout=false){this.applyTheme();const a=this.settings.appearance;this.renderer?.setAppearance(this.effectiveAppearance,paletteFor(a,document.body.classList.contains('theme-light')));this.renderer?.setRingPreferences(this.settings.ringPreferences);if(layout&&this.graph)this.rebuildGraph(false);this.updateMotion();this.renderAreas();this.renderToolbar();this.updateContrastWarning();if(this.selectedId){const n=this.graph?.byId.get(this.selectedId);const tag=this.inspector.querySelector<SVGElement>('.vn-body-type>svg');if(n&&tag)tag.style.color=areaColor(n.area,this.effectiveAppearance);}this.persistSoon();}
-  private updateContrastWarning(){if(!this.contrastWarning)return;const p=paletteFor(this.settings.appearance,document.body.classList.contains('theme-light'));const values=[contrast(p.text,p.surface),contrast(p.muted,p.surface),contrast(p.text,p.background),contrast(p.muted,p.background)];const controls=contrast(p.accent,p.surface);const good=values.every(v=>v>=4.5)&&controls>=3;this.contrastWarning.textContent=good?'Contrasto del testo e dell’accento verificato per questa palette.':`Questa combinazione riduce la leggibilità. Contrasto minimo del testo ${Math.min(...values).toFixed(1)}:1; obiettivo 4,5:1.`;this.contrastWarning.classList.toggle('is-warning',!good);}
-  private exportPreset(){const blob=new Blob([JSON.stringify({schema:2,product:'void-nexus',appearance:{...this.settings.appearance,areaColors:{}}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='VOID_Nexus_Preset.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-  private async importPreset(file:File){try{if(file.size>100_000)throw new Error('Il preset è troppo grande. Limite 100 KB.');const payload=JSON.parse(await file.text()),appearance=validatePreset(payload);this.settings.appearance=appearance;this.applyAppearance(true);this.renderSide();this.showToast(payload.schema===1?'Preset precedente adattato: tema e scena importati. La struttura segue le cartelle.':'Preset importato.');}catch(e){this.showToast(`Preset non valido. ${this.errorMessage(e)}`);}}
+  private applyTheme(){const p=paletteFor(this.settings.appearance,this.root.ownerDocument.body.classList.contains('theme-light'));for(const [key,value]of Object.entries({...p}))this.root.style.setProperty(`--vn-${key.replace(/[A-Z]/g,m=>`-${m.toLowerCase()}`)}`,value);this.root.dataset.theme=this.settings.appearance.followObsidian?(this.root.ownerDocument.body.classList.contains('theme-light')?'paper':'void'):this.settings.appearance.theme;}
+  private get effectiveAppearance():Appearance{const a=this.settings.appearance;return a.followObsidian?{...a,theme:this.root.ownerDocument.body.classList.contains('theme-light')?'paper':'void'}:a;}
+  private applyAppearance(layout=false){this.applyTheme();const a=this.settings.appearance;this.renderer?.setAppearance(this.effectiveAppearance,paletteFor(a,this.root.ownerDocument.body.classList.contains('theme-light')));this.renderer?.setRingPreferences(this.settings.ringPreferences);if(layout&&this.graph)this.rebuildGraph(false);this.updateMotion();this.renderAreas();this.renderToolbar();this.updateContrastWarning();if(this.selectedId){const n=this.graph?.byId.get(this.selectedId);const tag=this.inspector.querySelector<SVGElement>('.vn-body-type>svg');if(n&&tag)tag.style.color=areaColor(n.area,this.effectiveAppearance);}this.persistSoon();}
+  private updateContrastWarning(){if(!this.contrastWarning)return;const p=paletteFor(this.settings.appearance,this.root.ownerDocument.body.classList.contains('theme-light'));const values=[contrast(p.text,p.surface),contrast(p.muted,p.surface),contrast(p.text,p.background),contrast(p.muted,p.background)];const controls=contrast(p.accent,p.surface);const good=values.every(v=>v>=4.5)&&controls>=3;this.contrastWarning.textContent=good?'Contrasto del testo e dell’accento verificato per questa palette.':`Questa combinazione riduce la leggibilità. Contrasto minimo del testo ${Math.min(...values).toFixed(1)}:1; obiettivo 4,5:1.`;this.contrastWarning.classList.toggle('is-warning',!good);}
+  private exportPreset(){const blob=new Blob([JSON.stringify({schema:2,product:'void-nexus',appearance:{...this.settings.appearance,areaColors:{}}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='VOID_Nexus_Preset.json';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
+  private async importPreset(file:File){try{if(file.size>100_000)throw new Error('Il preset è troppo grande. Limite 100 KB.');const payload:unknown=JSON.parse(await file.text());
+    const appearance=validatePreset(payload);
+    const legacy=payload!==null&&typeof payload==='object'&&'schema' in payload&&payload.schema===1;
+    this.settings.appearance=appearance;this.applyAppearance(true);this.renderSide();this.showToast(legacy?'Preset precedente adattato: tema e scena importati. La struttura segue le cartelle.':'Preset importato.');}catch(e){this.showToast(`Preset non valido. ${this.errorMessage(e)}`);}}
   private renderHelp(body:HTMLElement){
     body.append(text('p','Il buco nero è il centro del vault. Ogni cartella principale ha il proprio anello; le sottocartelle e le pagine formano i sistemi che lo abitano.','vn-summary'));
     const dl=el('dl','vn-help-list');
@@ -626,7 +634,7 @@ export class NexusApp {
     this.zen=!this.zen;
     if(this.zen){
       this.zenScroll=Array.from(this.root.querySelectorAll<HTMLElement>(".vn-inspector-body,.vn-side-body"),e=>[e,e.scrollTop]);
-      this.zenFocus=document.activeElement instanceof HTMLElement?document.activeElement:undefined;
+      this.zenFocus=this.root.ownerDocument.activeElement instanceof this.pane.HTMLElement?this.root.ownerDocument.activeElement:undefined;
       this.showCommands(false);this.searchResults.hidden=true;
       this.zenOverlay=!this.immersive;
       if(this.zenOverlay)this.enterOverlay();
@@ -644,7 +652,7 @@ export class NexusApp {
 
   private enterOverlay(){
     this.immersionBefore={parent:this.root.parentNode!,next:this.root.nextSibling};
-    document.body.append(this.root);document.body.classList.add('vn-overlay-open');this.root.classList.add('vn-overlay');
+    this.root.ownerDocument.body.append(this.root);this.root.ownerDocument.body.classList.add('vn-overlay-open');this.root.classList.add('vn-overlay');
   }
   toggleImmersion(){
     if(this.zen)this.toggleZen();
@@ -652,7 +660,7 @@ export class NexusApp {
     if(this.immersive){this.enterOverlay();this.panel='none';}
     else this.restoreImmersion();this.renderToolbar();this.renderSide();this.onResize();
   }
-  private restoreImmersion(){const state=this.immersionBefore;if(state){state.parent.insertBefore(this.root,state.next&&state.next.parentNode===state.parent?state.next:null);document.body.classList.remove('vn-overlay-open');this.immersionBefore=undefined;}this.root.classList.remove('vn-overlay','is-immersive');this.immersive=false;}
+  private restoreImmersion(){const state=this.immersionBefore;if(state){state.parent.insertBefore(this.root,state.next&&state.next.parentNode===state.parent?state.next:null);this.root.ownerDocument.body.classList.remove('vn-overlay-open');this.immersionBefore=undefined;}this.root.classList.remove('vn-overlay','is-immersive');this.immersive=false;}
   private onResize(){
     if(this.disposed)return;const width=this.root.clientWidth;this.isNarrow=width<640;
     this.root.classList.toggle('vn-mobile',width<640);this.root.classList.toggle('vn-tablet',width>=640&&width<1024);this.root.classList.toggle('vn-desktop',width>=1024);
@@ -669,7 +677,7 @@ export class NexusApp {
     this.renderer?.setInsets({left,right,top:width<640?(touch?88:70):78,bottom});this.renderer?.resize();
   }
   private onKey(e:KeyboardEvent){
-    const input=e.target instanceof HTMLElement&&!!e.target.closest('input,textarea,select,[contenteditable=true]');
+    const input=e.target instanceof this.pane.HTMLElement&&!!e.target.closest('input,textarea,select,[contenteditable=true]');
     if(this.zen){
       if(e.repeat&&e.key.toLowerCase()==='z')return;
       if(e.key==='Escape'||(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='z')){this.toggleZen();e.preventDefault();e.stopPropagation();}
@@ -683,8 +691,8 @@ export class NexusApp {
     if(e.key==='Escape'){if(this.searchResults.hidden===false){this.searchResults.hidden=true;this.searchInput.focus();}else if(this.panel!=='none')this.closePanel();else if(this.selectedId||this.overview)this.closeInspector();else if(this.immersive)this.toggleImmersion();e.preventDefault();return;}
     if(input)return;if(e.key==='/'){e.preventDefault();this.focusSearch();}else if(e.key==='Home'){e.preventDefault();this.goHome();}else if(e.key==='Backspace'){e.preventDefault();this.goBack();}else if(e.key==='+'||e.key==='='){e.preventDefault();this.zoom(.8);}else if(e.key==='-'){e.preventDefault();this.zoom(1.25);}else if(e.key===' '&&e.target===this.scene){e.preventDefault();this.settings.appearance.paused=!this.settings.appearance.paused;this.updateMotion();this.renderToolbar();this.persistSoon();}
   }
-  private persistSoon(){if(this.saveTimer)clearTimeout(this.saveTimer);this.saveTimer=setTimeout(()=>void this.persistNow(),450);}
-  private async persistNow(){if(this.saveTimer)clearTimeout(this.saveTimer);this.settings.view={selectedId:this.selectedId,contextFolderId:this.contextFolderId,camera:this.renderer?.getCameraDestination(),filters:structuredClone(this.filters),orbitTime:this.renderer?.getSimulationTime()};try{await this.adapter.saveSettings(this.settings);}catch(e){if(!this.disposed)this.showToast(`Impostazioni non salvate: ${this.errorMessage(e)}`);}}
-  private showToast(message:string){this.toast.textContent=message;this.toast.hidden=false;this.live.textContent=message;if(this.toastTimer)clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>{this.toast.hidden=true},6500);}
-  dispose(){if(this.disposed)return;void this.persistNow();this.disposed=true;this.eventController.abort();this.unsub?.();this.resizeObserver?.disconnect();this.themeObserver?.disconnect();this.cleanupMarkdown?.();if(this.searchTimer)clearTimeout(this.searchTimer);if(this.toastTimer)clearTimeout(this.toastTimer);this.renderer?.dispose();this.restoreImmersion();this.adapter.dispose();this.root.remove();}
+  private persistSoon(){if(this.saveTimer)window.clearTimeout(this.saveTimer);this.saveTimer=window.setTimeout(()=>void this.persistNow(),450);}
+  private async persistNow(){if(this.saveTimer)window.clearTimeout(this.saveTimer);this.settings.view={selectedId:this.selectedId,contextFolderId:this.contextFolderId,camera:this.renderer?.getCameraDestination(),filters:structuredClone(this.filters),orbitTime:this.renderer?.getSimulationTime()};try{await this.adapter.saveSettings(this.settings);}catch(e){if(!this.disposed)this.showToast(`Impostazioni non salvate: ${this.errorMessage(e)}`);}}
+  private showToast(message:string){this.toast.textContent=message;this.toast.hidden=false;this.live.textContent=message;if(this.toastTimer)window.clearTimeout(this.toastTimer);this.toastTimer=window.setTimeout(()=>{this.toast.hidden=true},6500);}
+  dispose(){if(this.disposed)return;void this.persistNow();this.disposed=true;this.eventController.abort();this.unsub?.();this.resizeObserver?.disconnect();this.themeObserver?.disconnect();this.cleanupMarkdown?.();if(this.searchTimer)window.clearTimeout(this.searchTimer);if(this.toastTimer)window.clearTimeout(this.toastTimer);this.renderer?.dispose();this.restoreImmersion();this.adapter.dispose();this.root.remove();}
 }

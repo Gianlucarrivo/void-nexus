@@ -54,6 +54,8 @@ try{
  await frame.locator('#tune').click();
  await frame.locator('#tune').click();
  assert(await frame.locator('#prefs').isVisible());
+ await frame.locator('#return-delay').selectOption('15');
+ assert.equal(await p.evaluate(()=>host.app.loadLocalStorage('void-nexus-cluster3-visual').returnDelay),15);
  await p.keyboard.press('Escape');
  assert(await frame.locator('#prefs').isHidden());
  console.log(engine.name(),'· codice statico, ridimensionamento del riquadro, tastiera e impostazioni OK');
@@ -72,6 +74,7 @@ try{
  await p.evaluate(()=>{const f=host.store.get('Ricerca/Uno.md');f.text='Modificato';f.stat.mtime++;host.vault.trigger('modify',f)});
  await frame.getByText('Aggiorna mappa',{exact:true}).click({timeout:5500});
  await frame.locator('article').getByText('Modificato').waitFor({timeout:5000});
+ assert.equal(await frame.locator('#return-delay').inputValue(),'15');
  await p.evaluate(()=>plug.onunload());
  assert.deepEqual(await p.evaluate(()=>[host.savedSnapshots.length,host.vault.count(),host.cache.count(),document.querySelectorAll('iframe').length]),[0,0,0,0]);
  await p.evaluate(()=>{

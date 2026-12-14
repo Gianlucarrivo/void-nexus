@@ -1,3 +1,4 @@
+import {makeSvg} from './dom';
 /** Local line icons. Paths are static artwork, never taken from note content. */
 type Part=[string,Record<string,string>,Part[]?];
 export function drawParts(svg:SVGElement,parts:Part[]){
@@ -47,7 +48,7 @@ const paths:Record<string,Part[]> = {
  eye:[["path",{"d":"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
 };
 export function icon(name:string):SVGSVGElement {
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const svg=makeSvg();
  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
  svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
  svg.setAttribute('aria-hidden','true');svg.dataset.icon=name;drawParts(svg,paths[name]??paths.info);return svg;

@@ -1,3 +1,4 @@
+import {makeElement} from '../dom';
 import { nodeLights } from './NodeLights';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -6,7 +7,7 @@ import { areaColor } from '../themes';
 import { ringLight } from './RingLight';
 import { accretion } from './Accretion';
 import { StellarField } from './StellarField';
-import type { Appearance, CameraState, CelestialNode, GraphModel, Palette, RendererCallbacks, RingPreference, Vec3 } from '../types';
+import type { Appearance, CameraState, CelestialNode, GraphEdge, GraphModel, Palette, RendererCallbacks, RingPreference, Vec3 } from '../types';
 
 type Insets = { left: number; right: number; top: number; bottom: number };
 type Projected = { node: CelestialNode; x: number; y: number; depth: number; radius: number; worldRadius: number; position: THREE.Vector3 };
@@ -41,6 +42,7 @@ export class UniverseRenderer {
   private readonly content = new THREE.Group();
   private readonly orbitGroup = new THREE.Group();
   private readonly linkGroup = new THREE.Group();
+  private readonly linkEdges = new WeakMap<THREE.Line,GraphEdge>();
   private readonly coreGroup = new THREE.Group();
   private readonly labelLayer: HTMLDivElement;
   private readonly labels: HTMLDivElement[] = [];
@@ -116,22 +118,22 @@ export class UniverseRenderer {
     this.canvas.setAttribute('aria-label', 'Universo tridimensionale. Trascina per ruotare, usa la rotella per lo zoom. Per navigare con la tastiera apri Cerca o Elenco.');
     Object.assign(this.canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', touchAction: 'none', cursor: 'grab' });
     container.append(this.canvas);
-    this.labelLayer = document.createElement('div');
+    this.labelLayer = makeElement('div',container.ownerDocument);
     this.labelLayer.className = 'vn-sky-labels';
     this.labelLayer.setAttribute('aria-hidden', 'true');
     Object.assign(this.labelLayer.style, { position: 'absolute', inset: '0', pointerEvents: 'none', overflow: 'hidden' });
     container.append(this.labelLayer);
     for (let i = 0; i < 35; i++) {
-      const label = document.createElement('div');
+      const label = makeElement('div',container.ownerDocument);
       label.className = 'vn-sky-label';
-      Object.assign(label.style, { position: 'absolute', display: 'none', maxWidth: '235px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', font: '400 13px/1.35 var(--font-interface, system-ui, sans-serif)', padding: '3px 6px', borderRadius: '3px', textShadow: '0 1px 5px #000', transform: 'translate(0,-50%)' });
+      Object.assign(label.style, { position: 'absolute', display: 'none', maxWidth: '235px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '3px 6px', transform: 'translate(0,-50%)' });
       this.labels.push(label);
       this.labelLayer.append(label);
     }
-    this.coreLabel = document.createElement('div');
+    this.coreLabel = makeElement('div',container.ownerDocument);
     this.coreLabel.className = 'vn-core-label';
     this.coreLabel.textContent = 'VOID';
-    Object.assign(this.coreLabel.style, { position: 'absolute', font: '500 13px/1.3 var(--font-interface, system-ui, sans-serif)', letterSpacing: '.12em', transform: 'translate(-50%,0)', opacity: '.72' });
+    Object.assign(this.coreLabel.style, { position: 'absolute', transform: 'translate(-50%,0)', opacity: '.72' });
     this.labelLayer.append(this.coreLabel);
 
     this.scene.add(this.stellarField.sky, this.stellarField.galaxy, this.content, this.orbitGroup, this.linkGroup, this.coreGroup);
@@ -179,7 +181,7 @@ export class UniverseRenderer {
       this.visible = entries[0]?.isIntersecting ?? true;
       this.lastFrame = 0;
       if (this.visible) this.invalidate();
-      else if (this.frame) { cancelAnimationFrame(this.frame); this.frame = 0; }
+      else if (this.frame) { window.cancelAnimationFrame(this.frame); this.frame = 0; }
     });
     this.intersectionObserver.observe(container);
     this.resize();
@@ -220,11 +222,11 @@ export class UniverseRenderer {
     this.renderer.toneMappingExposure = appearance.theme === 'paper' ? .92 : 1.16;
     this.lineMaterial.color.set(palette.link);
     this.hierarchyMaterial.color.set(palette.accent);
-    (this.selectionRing.material as THREE.ShaderMaterial).uniforms.uColor.value.set(palette.accent);
-    this.coreLabel.style.color = palette.text;
+    const selectionColor:unknown=(this.selectionRing.material as THREE.ShaderMaterial).uniforms.uColor.value;
+    if(selectionColor instanceof THREE.Color)selectionColor.set(palette.accent);
+
     for (const label of this.labels) {
       label.style.color = palette.text;
-      label.style.textShadow = appearance.theme === 'paper' ? 'none' : '0 1px 5px #000';
     }
     this.buildCore();
     this.coreGroup.rotation.x = THREE.MathUtils.degToRad((appearance.tilt ?? 28) - 28);
@@ -264,7 +266,7 @@ export class UniverseRenderer {
   getCameraDestination(): CameraState {
     return this.flight ? {position:this.flight.to.toArray(),target:this.flight.targetTo.toArray()} : this.getCamera();
   }
-  getCamera(): CameraState { return { position: this.camera.position.toArray() as Vec3, target: this.controls.target.toArray() as Vec3 }; }
+  getCamera(): CameraState { return { position: this.camera.position.toArray(), target: this.controls.target.toArray() }; }
   getSimulationTime(): number { return this.elapsed; }
   setSimulationTime(seconds: number): void {
     if (!Number.isFinite(seconds) || seconds < 0) return;
@@ -330,7 +332,7 @@ export class UniverseRenderer {
       distance = THREE.MathUtils.clamp(required, .65, 16);
     }
     const destination = target.clone().addScaledVector(direction, distance);
-    this.setCamera({ position: destination.toArray() as Vec3, target: position }, animate);
+    this.setCamera({ position: destination.toArray(), target: position }, animate);
   }
 
   fitAll(animate = true): void {
@@ -615,7 +617,7 @@ export class UniverseRenderer {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(25 * 3), 3));
       const line = new THREE.Line(geometry, edge.type === 'hierarchy' ? this.hierarchyMaterial : this.lineMaterial);
-      line.userData.edge = edge;
+      this.linkEdges.set(line,edge);
       line.frustumCulled = false;
       this.linkGroup.add(line);
     }
@@ -671,7 +673,8 @@ export class UniverseRenderer {
     this.hierarchyMaterial.dashSize = unit * 9; this.hierarchyMaterial.gapSize = unit * 4;
     for (const object of this.linkGroup.children) {
       const line = object as THREE.Line;
-      const edge = line.userData.edge;
+      const edge = this.linkEdges.get(line);
+      if(!edge)continue;
       const source = this.positions.get(edge.source), target = this.positions.get(edge.target);
       if (!source || !target) { line.visible = false; continue; }
       const position = line.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -749,7 +752,7 @@ export class UniverseRenderer {
       label.style.color = selected ? this.palette.accent : primary && !this.selectedId ? this.colorFor(item.node).lerp(new THREE.Color(this.palette.text),.44).getStyle() : this.palette.text;
       label.style.opacity = selected ? '1' : this.selectedId && !this.selectedContext.has(item.node.id) ? '.53' : (primary ? '1' : '.79');
       label.style.background = selected ? `${this.palette.background}df` : 'transparent';
-      label.style.fontWeight = selected ? '600' : '500';
+
       label.classList.toggle('is-selected', selected);
     }
   }
@@ -852,22 +855,22 @@ export class UniverseRenderer {
       }
       if (!this.pointerCount) this.pointerStart = null;
     }) as EventListener);
-    on(this.canvas, 'pointercancel', (() => { this.pointerCount = 0; this.pointerStart = null; this.interacting = false; this.callbacks.onInteraction(false); }) as EventListener);
-    on(this.canvas, 'pointerleave', (() => {this.pointer=null;this.hoverId=null;this.invalidate();}) as EventListener);
+    on(this.canvas, 'pointercancel', (() => { this.pointerCount = 0; this.pointerStart = null; this.interacting = false; this.callbacks.onInteraction(false); }));
+    on(this.canvas, 'pointerleave', (() => {this.pointer=null;this.hoverId=null;this.invalidate();}));
     on(this.canvas, 'dblclick', ((event:MouseEvent) => {if(this.zen)return;const bounds=this.canvas.getBoundingClientRect();const hit=this.projected.find(p=>Math.hypot(p.x-event.clientX+bounds.left,p.y-event.clientY+bounds.top)<Math.max(12,p.radius+7));if(hit?.node.kind==='folder'||hit?.node.kind==='root')this.callbacks.onExplore?.(hit.node.id);}) as EventListener);
-    on(this.canvas, 'contextmenu', ((event: Event) => event.preventDefault()) as EventListener);
-    on(document, 'visibilitychange', (() => {
+    on(this.canvas, 'contextmenu', ((event: Event) => event.preventDefault()));
+    on(this.canvas.ownerDocument, 'visibilitychange', (() => {
       this.lastFrame = 0;
-      if (document.hidden) { if (this.frame) cancelAnimationFrame(this.frame); this.frame = 0; }
+      if (this.canvas.ownerDocument.hidden) { if (this.frame) window.cancelAnimationFrame(this.frame); this.frame = 0; }
       else this.invalidate();
-    }) as EventListener);
+    }));
     on(this.canvas, 'webglcontextlost', ((event: Event) => {
       event.preventDefault(); this.contextLost = true;
-      if (this.frame) cancelAnimationFrame(this.frame); this.frame = 0;
+      if (this.frame) window.cancelAnimationFrame(this.frame); this.frame = 0;
       this.releaseLostContextResources();
       this.callbacks.onError?.('Il contesto 3D è stato sospeso. Puoi continuare dall’elenco; la scena si ripristina appena disponibile.');
-    }) as EventListener);
-    on(this.canvas, 'webglcontextrestored', (() => { this.contextLost = false; this.lastFrame = 0; this.invalidate(); }) as EventListener);
+    }));
+    on(this.canvas, 'webglcontextrestored', (() => { this.contextLost = false; this.lastFrame = 0; this.invalidate(); }));
   }
 
   private pick(clientX: number, clientY: number, touch: boolean): Hit | undefined {
@@ -904,12 +907,12 @@ export class UniverseRenderer {
 
   private invalidate(): void {
     this.dirty = true;
-    if (!this.frame && !this.inFrame && !this.disposed && this.visible && !document.hidden && !this.contextLost) this.frame = requestAnimationFrame(this.tick);
+    if (!this.frame && !this.inFrame && !this.disposed && this.visible && !this.canvas.ownerDocument.hidden && !this.contextLost) this.frame = window.requestAnimationFrame(this.tick);
   }
 
   private tick = (timestamp: number): void => {
     this.frame = 0;
-    if (this.disposed || !this.visible || document.hidden || this.contextLost) { this.lastFrame = 0; return; }
+    if (this.disposed || !this.visible || this.canvas.ownerDocument.hidden || this.contextLost) { this.lastFrame = 0; return; }
     this.inFrame = true;
     const start = performance.now();
     const dt = this.lastFrame ? Math.max(0, (timestamp - this.lastFrame) / 1000) : 0;
@@ -951,13 +954,13 @@ export class UniverseRenderer {
       this.callbacks.onStats?.({ drawn: this.drawn, indexed: this.graph?.notes.length ?? 0, edges: this.visibleEdges, frameMs: Math.round(renderMs * 10) / 10, fps: moving || this.interacting ? Math.round(1000 / Math.max(1, this.frameAverage)) : 0, quality: this.currentQuality });
     }
     this.inFrame = false;
-    if (moving || this.interacting || this.flight || controlsChanged) this.frame = requestAnimationFrame(this.tick);
+    if (moving || this.interacting || this.flight || controlsChanged) this.frame = window.requestAnimationFrame(this.tick);
   };
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.frame) cancelAnimationFrame(this.frame);
+    if (this.frame) window.cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();

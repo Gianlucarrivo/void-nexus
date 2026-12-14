@@ -1,10 +1,11 @@
+import {makeElement,isTarget} from '../dom';
 import {searchNodes} from '../core/graph';
 import {graph,pages} from './model';
 import {icon} from '../icons';
 import type {CelestialNode} from '../types';
 
 export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonElement){
- const box=document.querySelector<HTMLElement>('#lookup')!;
+ const box=window.document.querySelector<HTMLElement>('#lookup')!;
  const header=box.closest('header')!;
  const field=box.querySelector<HTMLInputElement>('#find')!;
  const list=box.querySelector<HTMLElement>('#matches')!;
@@ -36,14 +37,14 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    status.textContent=q?(items.length===1?'1 risultato':items.length+' risultati'):'Note recenti';
    list.replaceChildren();list.scrollTop=0;more();
    if(!items.length){
-    const empty=document.createElement('p');empty.className='notice';
+    const empty=makeElement('p');empty.className='notice';
     empty.textContent='Nessun risultato. Prova un altro termine.';list.append(empty);
    }
  }
  function open(){
    if(visible())return;
-   document.getElementById('prefs')!.hidden=true;
-   document.getElementById('tune')!.setAttribute('aria-expanded','false');
+   window.document.getElementById('prefs')!.hidden=true;
+   window.document.getElementById('tune')!.setAttribute('aria-expanded','false');
    header.classList.add('searching');field.setAttribute('aria-expanded','true');
    field.placeholder='Titolo, alias o percorso';list.hidden=false;update();
  }
@@ -66,12 +67,12 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    }
  };
  list.onscroll=()=>{if(list.scrollTop+list.clientHeight>=list.scrollHeight-60&&list.childElementCount<items.length)more()};
- document.addEventListener('pointerdown',e=>{
+ window.document.addEventListener('pointerdown',e=>{
    if(!visible()||box.contains(e.target as Node))return;
    close();
    // Dismiss on empty space without also navigating away from a selected note.
-   if(e.target instanceof HTMLCanvasElement)e.stopPropagation();
+   if(isTarget(e.target,window.HTMLCanvasElement))e.stopPropagation();
  },true);
- document.addEventListener('focusin',e=>{if(visible()&&!box.contains(e.target as Node))close()});
+ window.document.addEventListener('focusin',e=>{if(visible()&&!box.contains(e.target as Node))close()});
  return {focus:()=>field.focus({preventScroll:true}),close,visible};
 }

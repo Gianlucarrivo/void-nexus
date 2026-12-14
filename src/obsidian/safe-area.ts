@@ -1,9 +1,10 @@
+import {makeElement} from '../dom';
 /** In a srcdoc frame env(safe-area-inset-*) may be zero. Intersect the
  * outer safe viewport with the actual pane to avoid charging the inset twice. */
 export function watchSafeArea(frame:HTMLIFrameElement){
  const doc=frame.ownerDocument,win=doc.defaultView!;
  const root=frame.contentDocument!.documentElement;
- const probe=doc.createElement('div');
+ const probe=makeElement('div',doc);
  probe.classList.add('vn-inset-probe');
  const sides=['top','right','bottom','left'] as const;
  for(const side of sides)probe.style.setProperty('padding-'+side,

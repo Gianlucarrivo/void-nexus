@@ -1,3 +1,4 @@
+import {makeElement} from '../dom';
 import {mountCluster} from './mount-cluster';
 import {watchSafeArea} from './safe-area';
 import {ItemView, Platform, type Plugin, type WorkspaceLeaf} from 'obsidian';
@@ -42,12 +43,14 @@ export class ClusterView extends ItemView {
  private mount(snapshot:VaultSnapshot,adapter:ObsidianAdapter,selected?:string){
    this.latest=undefined;
    const source:Source={
+     loadVisuals:():unknown=>this.app.loadLocalStorage('void-nexus-cluster3-visual'),
+     saveVisuals:value=>this.app.saveLocalStorage('void-nexus-cluster3-visual',{...value}),
      webkit:Platform.isIosApp||Platform.isSafari,
      vaultName:this.app.vault.getName(),
      snapshot:{notes:snapshot.notes.filter(n=>!n.isAttachment),folders:snapshot.folders},
      read:id=>adapter.readNote(id),selected
    };
-   const frame=this.frame=this.contentEl.ownerDocument.createElement('iframe');
+   const frame=this.frame=makeElement('iframe',this.contentEl.ownerDocument);
    frame.title='VOID Nexus · Cluster';
    frame.classList.add('vn-cluster-frame');
    frame.onload=()=>{
@@ -56,7 +59,7 @@ export class ClusterView extends ItemView {
      this.stopInsets?.();this.stopInsets=watchSafeArea(frame);
      frame.contentWindow.nexusSource=source;
      mountCluster(frame.contentWindow);
-     const refresh=doc.createElement('button');refresh.id='refresh-map';refresh.textContent='Aggiorna mappa';
+     const refresh=makeElement('button',doc);refresh.id='refresh-map';refresh.textContent='Aggiorna mappa';
      refresh.hidden=!this.latest;
      refresh.onclick=()=>{if(this.latest&&this.adapter===adapter)this.mount(this.latest,adapter,source.selected)};
      doc.body.append(refresh);
