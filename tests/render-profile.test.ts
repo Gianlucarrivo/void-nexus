@@ -30,3 +30,13 @@ test('Sorvolo privilegia la rotazione, senza lo zoom ciclico di 39 secondi',()=>
  assert(Math.max(...speed)<.085&&speed.reduce((a,b)=>a+b)/speed.length>.026);
  assert.notDeepEqual(samples.slice(0,39).map(p=>p.scale),samples.slice(390,429).map(p=>p.scale));
 });
+test('La scala distingue appunti brevi, pagine medie e note lunghe anche su mobile',()=>{
+ for(const mobile of [false,true])for(const zoom of [.6,1,1.85,7]){
+  const radii=[1024,4096,16384].map(bytes=>noteRadius(pageWeight(bytes),zoom,mobile));
+  assert(radii[1]-radii[0]>.25,'1–4 KiB');
+  assert(radii[2]-radii[1]>.25,'4–16 KiB');
+  assert(radii[2]/radii[0]>1.65);
+ }
+ assert.equal(pageWeight(65536),1);
+ assert(pageWeight(32768)<pageWeight(65536));
+});

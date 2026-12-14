@@ -7,7 +7,7 @@ import {drawParts,icon} from '../icons';
 import {aspects,tones,palette,graphiteTone} from './colors';
 const delays=[0,1,3,5,10,15,30];
 const returnTimes=[0,3,5,10,15,30,60];
-const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:graphiteTone,brightness:100,clouds:100,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
+const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:graphiteTone,brightness:100,clouds:100,outerStars:1,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
 const limits=[
  ['density',tr('Dispersione delle note'),40,160,'%'],['scale',tr('Zoom alla selezione'),120,260,'%'],['dim',tr('Luce degli altri cluster'),0,50,'%'],
  ['velocity',tr('Velocità orbitale'),0,250,'%'],['lines',tr('Luminosità dei collegamenti'),0,180,'%'],
@@ -21,6 +21,7 @@ try{
  if(saved&&typeof saved==='object'&&!Array.isArray(saved)){
   for(const [name,value] of Object.entries(saved)){
    if(typeof value!=='number'||!Number.isFinite(value))continue;
+   if(name==='outerStars'&&(value===0||value===1))options.outerStars=value;
    if(name==='mode'&&[0,1,2].includes(value))options.mode=value;
    if(name==='quality'&&Number.isInteger(value)&&qualityProfiles[value])options.quality=value;
    if(name==='returnDelay'&&returnTimes.includes(value))options.returnDelay=value;
@@ -168,6 +169,12 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    bar.oninput=()=>{options[name]=bar.valueAsNumber;update()};row.append(out,bar);body.append(row);
    controls.push(()=>{bar.value=String(options[name]);out.textContent=name==='meteors'&&options.meteors===0?'Off':bar.value+suffix});
  }
+ const outerRow=makeElement('label'),outer=makeElement('input');
+ outerRow.className='orbit-switch';
+ outer.id='opt-outer-stars';outer.type='checkbox';outer.setAttribute('role','switch');
+ outer.onchange=()=>{options.outerStars=Number(outer.checked);update()};
+ controls.push(()=>{outer.checked=!!options.outerStars});
+ outerRow.append(tr('Stelle e code dell’orbita esterna'),outer);body.append(outerRow);
  const reset=makeElement('button');reset.className='reset';reset.textContent=tr('Ripristina valori iniziali');
  reset.onclick=()=>{Object.assign(options,defaults);update()};
  const message=makeElement('p');message.className='notice';message.textContent=tr('Trascina per ruotare. Per spostare la vista, trascina tenendo premuto Maiusc o il tasto destro. Su touch, un dito ruota e due dita regolano lo zoom.');

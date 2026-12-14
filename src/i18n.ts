@@ -336,6 +336,7 @@ const english = {
   "Stelle intorno al nucleo": "Stars around the core",
   "Luminosità": "Brightness",
   "Nuvole": "Clouds",
+  "Stelle e code dell’orbita esterna": "Outer orbit stars and trails",
   "Stelle": "Stars",
   "Impostazioni": "Settings",
   "Chiudi impostazioni": "Close settings",

@@ -23,6 +23,8 @@ Choose **Open Void Nexus** in the plugin settings or command palette. The ribbon
 
 Selecting a cluster slows its rotation. Subfolders move more slowly still. On mobile, subfolders open with their contents visible. Tap the folder title to collapse or reopen the list. The camera centers the selected folder in the visible area and adapts the zoom to fit all its notes, including those in subfolders. Background stars fade during selection. Use the clickable path in the panel header to move up the folder tree.
 
+Folder and note labels follow their stars as you rotate the map. When two names get close, they move apart gradually. Star sizes make differences in note length easier to see. To hide the decorative stars and their curved trails, turn off **Outer orbit stars and trails** in **Settings → Background**. Rockets between linked notes have their own controls.
+
 While reading, follow internal links in the preview or choose a note from **Links**. The map keeps stars in place and hides lines and rockets until you return to a folder or the overview.
 
 ## Choose visible folders
@@ -62,7 +64,7 @@ The plugin files are in `dist/void-nexus/`. To test the Quasar jets, run `npx pl
 
 ## Verify a release
 
-Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.8`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
+Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.11`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
 
 To verify a downloaded file, run `gh attestation verify main.js --repo Gianlucarrivo/void-nexus`. Repeat for `styles.css` and `manifest.json`.
 

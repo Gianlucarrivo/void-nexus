@@ -1,3 +1,4 @@
+import {labelPose,type LabelPose} from './label-layout';
 import {tr} from '../i18n';
 import {makeElement,isTarget} from '../dom';
 import {returnView} from './return-view';
@@ -68,12 +69,12 @@ function measurePanel(){
 }
 function resize(){
  W=innerWidth;H=innerHeight;mobile=compact.matches;dpr=Math.min(devicePixelRatio||1,quality().resolution);
- skyTime=farTime=-Infinity;labelSizes.clear();
+ skyTime=farTime=-Infinity;labelSizes.clear();labelPoses.clear();
  orient();canvas.width=W*dpr;canvas.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
  skyLayer.width=canvas.width;skyLayer.height=canvas.height;skyContext.setTransform(dpr,0,0,dpr,0,0);
 }
 function label(n:CelestialNode){
- const e=makeElement('button');e.className='tag '+n.kind;e.dataset.id=n.id;
+ const e=makeElement('button');e.hidden=true;e.className='tag '+n.kind;e.dataset.id=n.id;
  const title=makeElement('strong');title.textContent=n.title;e.title=n.title;
  const suffix=n.title.lastIndexOf(' · ');
  if(n.kind==='note'&&suffix>0){const name=n.title.slice(0,suffix),num=n.title.slice(suffix+3);title.textContent='';const cut=makeElement('span');cut.textContent=name;title.append(cut,' · '+num)}
@@ -92,6 +93,7 @@ function labels(){
    for(const v of list.filter(v=>v.kind==='folder'&&v.totalNotes))label(v);
    for(const v of list.filter(v=>v.kind==='note'&&v.title!==get(focus).title).slice(0,names.size>1?1:6))label(v);
  }else groups.forEach(label);
+ for(const id of labelPoses.keys())if(!names.has(id))labelPoses.delete(id);
 }
 function spot(tex:HTMLCanvasElement,x:number,y:number,s:number,a:number){
  g.globalAlpha=clamp(a);g.drawImage(tex,x-s,y-s,2*s,2*s);
@@ -427,7 +429,7 @@ function draw(){
  g.drawImage(skyLayer,0,0,skyLayer.width/dpr,skyLayer.height/dpr);
  const pose=diskPose(o.theme,o.tilt,yaw+(holeX/W-.5)*.56,tilt+(holeY/H-.5)*.24,time*.034);
  emission(g,centerX,centerY,blackR,effectsTime,pose);
- trails(centerX,centerY,span,1-progress*.88);
+ if(o.outerStars)trails(centerX,centerY,span,1-progress*.88);
  g.globalCompositeOperation='source-over';g.globalAlpha=1;
  horizon(g,holeX,holeY,blackR,effectsTime,pose,lensTarget);
  g.globalCompositeOperation='lighter';
@@ -482,15 +484,16 @@ function draw(){
    const base=p.show*(light?1:target?.45:1);
    const a=p.depth*(base*Math.min(1,gain)+boost*(1.9-base))*(.78+.18*Math.sin(p.phase+effectsTime*1.87));
    const s=p.k, gold=light||p.phase<.64;
-   const bright=light||p.weight>.62||boost>.35;
+   const bright=light||p.weight>.72||boost>.35;
    spot(lights[gold?1:0][bright?1:0],p.x,p.y,s*8,a*(1.17+p.lum*.46));
    if(p.v.id===chosen||p.v.id===hot){g.strokeStyle=color().accent;g.lineWidth=1;g.beginPath();g.arc(p.x,p.y,9,0,tau);g.stroke()}
  }
  g.globalAlpha=1;g.globalCompositeOperation='source-over';
 }
 const labelSizes=new Map<HTMLElement,[number,number]>();
-function placeNames(){
- if(zen)return;
+const labelPoses=new Map<string,LabelPose>();
+function placeNames(dt:number){
+ if(zen||window.document.body.classList.contains('expanded'))return;
  // Group layout reads before writes. Do not unhide collision-rejected tags to measure them every frame.
  if(!labelSizes.has(vaultName)){
   labelSizes.set(vaultName,[vaultName.offsetWidth,15]);
@@ -500,51 +503,27 @@ function placeNames(){
  const vw=labelSizes.get(vaultName)![0],vy=holeY+blackR*1.52+7;
  vaultName.style.transform='translate3d('+holeX+'px,'+vy+'px,0) translateX(-50%)';
  const avoid:number[][]=[[holeX-vw/2,vy,holeX+vw/2,vy+15]],margin=mobile?8:18;
+ const bounds={left:leftEdge+margin,right:rightEdge-margin,top:panel?topEdge+6:58,
+  bottom:panel&&mobile?bottomEdge-6:H-16,mobile,hx:holeX,hy:holeY,radius:blackR*1.32};
  for(const [id,e] of names){
    const p=index.get(id);
    const gain=hubs.get(clusterOf(id))?.light??1;
    const local=p?.branchGain??branchLight.get(id)??1;
-   const opacity=local===1?clamp(.38+.62*gain):Math.min(1,local);
-   e.style.opacity=String(opacity);
+   const light=local===1?clamp(.38+.62*gain):Math.min(1,local);
    let x=p?.x??0,y=p?.y??0;
    if(!p){const m=marker(id);x=m.x;y=m.y}
-   const startX=leftEdge,endX=rightEdge;
-   const startY=panel?topEdge+6:58;
-   const endY=panel&&mobile?bottomEdge-6:H-16;
-   if(x<startX-10||x>endX+10||y<startY-16||y>endY+10){e.hidden=true;continue}
    const [w,ht]=labelSizes.get(e)!;
-   let dir=x-w-8<startX+margin?1:x+w+8>endX-margin?-1:x<centerX?-1:1;
-   const gap=mobile?14:8;
-   let dx=clamp(x+(dir<0?-w-gap:gap),startX+margin,endX-w-margin);
-   let dy=clamp(y-ht*.5-5,startY,endY-ht-5);
-   // A wrapped label may be wider than half the available map. Keep
-   // the selected star and its hit target clear even on a narrow phone.
-   if(mobile&&x>=dx-12&&x<=dx+w+12)dx=clamp(x-w*.5,startX+margin,endX-w-margin);
-   const fits=(pY:number)=>
-    (!mobile||x<dx-12||x>dx+w+12||y<pY-12||y>pY+ht+12)&&
-    pY>=startY&&pY+ht<endY&&
-    Math.hypot(clamp(holeX,dx,dx+w)-holeX,clamp(holeY,pY,pY+ht)-holeY)>blackR*1.32&&
-    avoid.every(([l,t,r,b])=>dx>r+6||dx+w<l-6||pY>b+3||pY+ht<t-3);
-   if(!fits(dy)){
-    const rows=[y-ht-14,y+14,dy-ht-8,dy+ht+8,dy-ht*2-12,dy+ht*2+12];
-    let test=rows.find(fits);
-    if(test===undefined&&!p&&avoid.length<=24){
-     // Use actual free edges around the marker when adjacent short arcs
-     // compete for a label. Try both sides, then above and below.
-     const candidates=[dx,x+(dir>0?-w-gap:gap),x-w*.5];
-     for(const left of candidates){
-      dx=clamp(left,startX+margin,endX-w-margin);
-      const positions=[dy,...rows,...avoid.flatMap(([,t,,b])=>[t-ht-5,b+5])];
-      test=positions.filter(v=>Math.abs(v-dy)<ht*3.5&&fits(v))
-       .sort((a,b)=>Math.abs(a-dy)-Math.abs(b-dy))[0];
-      if(test!==undefined){dir=dx+w*.5<x?-1:1;break}
-     }
-    }
-    if(test===undefined){e.hidden=true;continue}dy=test;
-   }
-   if(e.hidden)e.hidden=false;
-   avoid.push([dx,dy,dx+w,dy+ht]);e.style.transform='translate3d('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px,0)';
-   e.classList.toggle('picked',id===chosen||id===focus);e.classList.toggle('west',dir<0);
+   const pose=labelPose(x,y,w,ht,bounds,avoid,labelPoses.get(id),dt,reduced.matches);
+   labelPoses.set(id,pose);
+   const opacity=light*pose.alpha;
+   if(e.hidden!==(pose.alpha===0))e.hidden=pose.alpha===0;
+   if(!pose.alpha)continue;
+   e.style.opacity=String(opacity);
+   if(e.inert!==(pose.alpha<.35))e.inert=pose.alpha<.35;
+   const dx=x+pose.dx,dy=y+pose.dy;
+   if(pose.alpha>.35)avoid.push([dx,dy,dx+w,dy+ht]);
+   e.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
+   e.classList.toggle('picked',id===chosen||id===focus);e.classList.toggle('west',pose.west);
    // A group's projected centre can cross the horizon during a turn.
    // Fade just the marker there, keeping its label clickable.
    if(!p&&(x<dx||x>dx+w||y<dy||y>dy+ht)){g.globalAlpha=opacity*clamp((Math.hypot(x-holeX,y-holeY)-blackR*1.18-5)/10);g.fillStyle=color().accent;g.beginPath();g.arc(x,y,2,0,tau);g.fill();g.strokeStyle=color().accent;g.lineWidth=.8;g.beginPath();g.arc(x,y,5,0,tau);g.stroke();g.globalAlpha=1}
@@ -553,7 +532,7 @@ function placeNames(){
 function nearest(x:number,y:number){
  if(Math.hypot(x-hitCore[0],y-hitCore[1])<hitCore[2]*1.18)return 'core';
  let id='',best=mobile?12:7;
- for(const [id,e] of names){if(!e.hidden&&!index.has(id)&&id!==focus){const p=marker(id);if(Math.hypot(p.x-x,p.y-y)<(mobile?14:9))return id}}
+ for(const [id,e] of names){if(!e.hidden&&!e.inert&&!index.has(id)&&id!==focus){const p=marker(id);if(Math.hypot(p.x-x,p.y-y)<(mobile?14:9))return id}}
  for(const p of points){if(p.show<.18||focus&&!p.ancestry.includes(focus))continue;const d=Math.hypot(x-p.x,y-p.y);if(d<best){best=d;id=p.v.id}}
  if(!focus&&!id)for(const [key,h]of hubs){const m=marker(key);if(Math.hypot(m.x-x,m.y-y)<Math.max(12,h.r*.42*zoom)&&get(key).totalNotes>0)return key;}
  return id;
@@ -589,7 +568,7 @@ function frame(now:number){
    rocketTime+=dt*o.rocketSpeed*.01;
  }
  update(dt);
- draw();placeNames();
+ draw();placeNames(dt);
  window.requestAnimationFrame(frame);
 }
 const pointers=new Map<number,[number,number]>();

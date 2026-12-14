@@ -23,6 +23,8 @@ Scegli **Apri VOID Nexus** nelle impostazioni del plugin o nella palette dei com
 
 La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile le sottocartelle si aprono con l’elenco visibile. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa centra la cartella nello spazio libero e regola lo zoom per includere le note delle sottocartelle. Le stelle dello sfondo si attenuano durante la selezione. Tocca il percorso nella testata del pannello per risalire alle cartelle superiori.
 
+I nomi delle cartelle e delle note seguono le stelle durante la rotazione e si spostano gradualmente quando si avvicinano tra loro. Le dimensioni delle stelle rendono più visibili le differenze di lunghezza tra le note. Per nascondere le stelle decorative e le relative code curve, disattiva **Stelle e code dell’orbita esterna** in **Impostazioni → Sfondo**. I rocket tra note collegate hanno comandi separati.
+
 Quando leggi una nota, puoi seguire i rimandi nel testo o scegliere una voce in **Collegamenti**. Le stelle mantengono le loro posizioni. Le linee e i rocket ricompaiono quando torni a una cartella o alla panoramica.
 
 ## Cartelle visibili
