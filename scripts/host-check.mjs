@@ -111,6 +111,20 @@ try{
  assert.doesNotMatch(await frame.locator('article').textContent(),/\[\[|\*\*|^# Uno|Ricerca\/Sezione/);
  assert.equal(await frame.locator('article button').allTextContents().then(a=>a.join()),'Seconda pagina');
  assert.match(await frame.locator('article').textContent(),/Mancante/);
+ const link=frame.locator('article .note-link');
+ const style=await link.evaluate(el=>{
+  const original=el.textContent;
+  el.textContent=original.repeat(12);
+  const css=getComputedStyle(el);
+  const wrapped=el.offsetHeight>parseFloat(css.lineHeight)*2;
+  const fits=el.scrollWidth<=el.closest('article').clientWidth;
+  el.textContent=original;
+  return {underline:css.textDecorationLine,wrapped,fits};
+ });
+ assert.deepEqual(style,{underline:'underline',wrapped:true,fits:true});
+ await link.focus();
+ assert.equal(await link.evaluate(el=>getComputedStyle(el).textDecorationLine),'underline');
+
  assert.equal(await p.evaluate(()=>host.reads()),1);
  assert.equal(await frame.locator('#reader .row.note').count(),1);
  await p.screenshot({path:'prove3/simulated-host-'+expected+'.png'});

@@ -61,8 +61,7 @@ body.reading #info{display:none}
 .row em{color:var(--dust);font:11px var(--mono);margin-left:auto;white-space:nowrap}
 .eyebrow{margin:13px 5px 6px;font-weight:500;display:flex;gap:8px;align-items:center;letter-spacing:.1em}
 .eyebrow:first-child{margin-top:5px}
-article .note-link{display:inline;min-width:0;min-height:0;line-height:inherit;text-align:inherit;overflow-wrap:anywhere;color:var(--horizon);text-decoration:underline;text-decoration-color:var(--track);text-underline-offset:3px}
-article .note-link:hover,article .note-link:focus-visible{text-decoration-color:currentColor}
+article .note-link{display:inline;min-width:0;min-height:0;line-height:inherit;text-align:inherit;overflow-wrap:anywhere;color:var(--horizon);text-decoration:underline;text-underline-offset:3px}
 article code,article pre{font: .92em/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--hover)}
 article pre{padding:10px}
 article{padding:0 6px;font-size:14px;line-height:1.63;overflow-wrap:anywhere}
