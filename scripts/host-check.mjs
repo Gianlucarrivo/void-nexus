@@ -23,6 +23,9 @@ try{
    const host=mock.createHost([new mock.TFile('Ricerca/Uno.md','Contenuto reale simulato <img src="https://invalid.local/x">'),new mock.TFile('Ricerca/Due.md','Due'),new mock.TFile('Ricerca/Tre.md','Tre'),new mock.TFile('foto.png','xx')]);
    host.cache.resolvedLinks['Ricerca/Uno.md']={'Ricerca/Due.md':1,'foto.png':1};
    window.host=host;
+   window.factories={html:0,svg:0};
+   window.createEl=tag=>{window.factories.html++;return document.createElement(tag)};
+   window.createSvg=tag=>{window.factories.svg++;return document.createElementNS('http://www.w3.org/2000/svg',tag)};
    window.require=()=>({...mock,Platform:{isIosApp:false,isSafari},ItemView,PluginSettingTab:class{},Setting:class{}});
    window.module={exports:{}};
    HTMLElement.prototype.empty=function(){this.replaceChildren()};
@@ -45,6 +48,8 @@ try{
  const frame=p.frameLocator('iframe');await frame.locator('#info strong').first().waitFor({state:'attached',timeout:8000});
  assert.deepEqual(await frame.locator('#info strong').allTextContents(),['1','3','1']);
  assert.equal(await frame.locator('.demo').count(),0);
+ assert(await p.evaluate(()=>factories.html>2 && factories.svg>2),'Use the native HTML and SVG helpers');
+ assert(await frame.locator('#quality button').first().evaluate(n=>n instanceof n.ownerDocument.defaultView.HTMLButtonElement));
  assert.equal(await frame.locator('script').count(),0);
  assert.equal(await frame.locator('canvas').evaluate(c=>c.width),1100);
  await p.locator('main').evaluate(el=>el.style.width='760px');

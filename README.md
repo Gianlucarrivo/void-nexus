@@ -31,7 +31,7 @@ Per costruire la mappa, Cluster chiede a Obsidian l’elenco delle note Markdown
 
 Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Dalla 0.8.8 Cluster salva le impostazioni grafiche sul dispositivo tramite le API di Obsidian, separatamente per ogni vault. Al primo avvio le preferenze condivise delle versioni precedenti non vengono importate e restano intatte. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
 
-Il plugin funziona offline, senza account aggiuntivi, telemetria, pubblicità o servizi remoti. La lente completa richiede WebGL 2. In sua assenza Cluster usa una proiezione Canvas semplificata. La versione 0.8.8 è stata verificata in browser e con API Obsidian simulate. Le prestazioni su dispositivi mobili fisici e il comportamento nell’app nativa restano da verificare.
+Il plugin funziona offline, senza account aggiuntivi, telemetria, pubblicità o servizi remoti. La lente completa richiede WebGL 2. In sua assenza Cluster usa una proiezione Canvas semplificata. La versione 0.8.9 è stata verificata in browser e con API Obsidian simulate. Le prestazioni su dispositivi mobili fisici e il comportamento nell’app nativa restano da verificare.
 
 ## Sviluppo
 

@@ -1,9 +1,9 @@
 import {makeSvg} from './dom';
 /** Local line icons. Paths are static artwork, never taken from note content. */
-type Part=[string,Record<string,string>,Part[]?];
+type Part=[keyof SVGElementTagNameMap,Record<string,string>,Part[]?];
 export function drawParts(svg:SVGElement,parts:Part[]){
  for(const [tag,attrs,children] of parts){
-  const node=svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg',tag);
+  const node=makeSvg(tag,svg.ownerDocument);
   for(const [name,value] of Object.entries(attrs))node.setAttribute(name,value);
   if(children)drawParts(node,children);
   svg.append(node);
@@ -48,7 +48,7 @@ const paths:Record<string,Part[]> = {
  eye:[["path",{"d":"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
 };
 export function icon(name:string):SVGSVGElement {
- const svg=makeSvg();
+ const svg=makeSvg('svg');
  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
  svg.setAttribute('stroke-width','1.65');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
  svg.setAttribute('aria-hidden','true');svg.dataset.icon=name;drawParts(svg,paths[name]??paths.info);return svg;

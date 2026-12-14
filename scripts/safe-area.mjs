@@ -7,6 +7,7 @@ try{
  const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
  await p.setContent('<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0;--safe-area-inset-top:59px;--safe-area-inset-bottom:34px}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style><iframe srcdoc="<body></body>"></iframe>');
  await p.addStyleTag({path:'styles.css'});
+ await p.evaluate(()=>{window.createEl=tag=>document.createElement(tag)});
  await p.addScriptTag({content:js});
  const insets=()=>p.evaluate(()=>['top','right','bottom','left'].map(k=>document.querySelector('iframe').contentDocument.documentElement.style.getPropertyValue('--safe-'+k)));
  await p.evaluate(()=>{window.stopArea=area.watchSafeArea(document.querySelector('iframe'))});

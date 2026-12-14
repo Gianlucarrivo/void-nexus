@@ -114,7 +114,7 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["circle",{"r":"5"}],["path",{"stroke-width":"2.6","d":"M-6 4 A7 7 0 1 1 7 1"}]]]],
    [["g",{"stroke":"currentColor","fill":"none","stroke-width":"1.2"},[["circle",{"r":"4"}],["circle",{"r":"7","stroke-dasharray":"2 2"}],["path",{"d":"M-11 0H11"}]]]]
   ];
-  const svg=makeSvg();
+  const svg=makeSvg('svg');
   svg.setAttribute('viewBox','-12 -10 24 20');svg.setAttribute('aria-hidden','true');
   drawParts(svg,glyphs[i]);b.prepend(svg);
   b.onclick=()=>{options.theme=i;update()};themes.append(b);

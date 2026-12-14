@@ -1,17 +1,20 @@
-/** Obsidian supplies createEl in workspace windows. Standalone previews and
- * the isolated Cluster document need elements from their own DOM realm. */
+/** Obsidian creates detached elements in the workspace. Import them into
+ * the isolated pane so constructors, focus and events belong to its window.
+ * Offline builds inject the browser implementations from src/demo. */
+function inDocument<T extends Node>(node:T,doc:Document):T{
+  return node.ownerDocument===doc ? node : doc.importNode(node,false);
+}
+
 export function makeElement<K extends keyof HTMLElementTagNameMap>(
   tag:K, doc:Document=window.document
 ):HTMLElementTagNameMap[K] {
-  const view=doc.defaultView;
-  if(view && typeof view.createEl==='function')return view.createEl(tag);
-  return doc.createElement(tag);
+  return inDocument(createEl(tag),doc);
 }
 
-export function makeSvg(doc:Document=window.document):SVGSVGElement {
-  const view=doc.defaultView;
-  if(view && typeof view.createSvg==='function')return view.createSvg('svg');
-  return doc.createElementNS('http://www.w3.org/2000/svg','svg');
+export function makeSvg<K extends keyof SVGElementTagNameMap>(
+  tag:K, doc:Document=window.document
+):SVGElementTagNameMap[K] {
+  return inDocument(createSvg(tag),doc);
 }
 
 /** Obsidian extends Node in the workspace but not in an isolated iframe. */

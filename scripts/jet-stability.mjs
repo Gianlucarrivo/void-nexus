@@ -9,6 +9,7 @@ for(const engine of [chromium,webkit]){
  try{
  const page=await b.newPage({viewport:{width:720,height:760}});
  await page.setContent('<style>body{margin:0;background:#010206}</style><canvas width="720" height="760"></canvas>');
+ await page.evaluate(()=>{window.createEl=tag=>document.createElement(tag)});
  await page.addScriptTag({content:js});
  for(const accelerate of [false,true]){
  const results=await page.evaluate(accelerate=>{
