@@ -7,6 +7,7 @@ export interface Source {
  webkit:boolean;
  vaultName:string;
  snapshot:VaultSnapshot;
+ resolveLink?:(path:string,from:string)=>string|undefined;
  read:(id:string)=>Promise<string>;
  selected?:string;
  hiddenFolders:string[];

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {qualityProfiles,pageWeight,noteRadius} from '../src/cluster/render-profile';
-import {leg} from '../src/cluster/flight';
+import {flightPath} from '../src/cluster/flight';
 test('Stelle ordinate per dimensione del file e limitate anche a zoom estremi',()=>{
  const bytes=[0,128,1024,4096,16000,64000];
  const r=bytes.map(v=>noteRadius(pageWeight(v),1,false));
@@ -19,11 +19,14 @@ test('Qualità crescente con tre livelli distinti',()=>{
   const [a,b,c]=qualityProfiles.map(p=>p[k]);assert(a<b&&b<c);
  }
 });
-test('Sorvolo privilegia lo zoom e limita rotazione e inclinazione',()=>{
+test('Sorvolo privilegia la rotazione, senza lo zoom ciclico di 39 secondi',()=>{
+ const leg=flightPath(()=>.71);
  const samples=Array.from({length:1200},(_,i)=>leg(i*.1));
  const scale=samples.map(p=>p.scale);
- assert(Math.min(...scale)<=1&&Math.max(...scale)>2.35);
+ assert(Math.min(...scale)>=.95&&Math.max(...scale)<=1.05);
+ assert(Math.max(...scale)-Math.min(...scale)>.008);
  assert(samples.every(p=>Math.abs(p.tilt)<.17));
  const speed=samples.slice(1).map((p,i)=>Math.abs(p.yaw-samples[i].yaw)*10);
- assert(Math.max(...speed)<.03&&Math.min(...speed)>.003);
+ assert(Math.max(...speed)<.085&&speed.reduce((a,b)=>a+b)/speed.length>.026);
+ assert.notDeepEqual(samples.slice(0,39).map(p=>p.scale),samples.slice(390,429).map(p=>p.scale));
 });

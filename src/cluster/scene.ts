@@ -3,15 +3,22 @@ import {makeElement,isTarget} from '../dom';
 import {returnView} from './return-view';
 import {noteRadius,pageWeight} from './render-profile';
 import {source} from './source';
-import {leg} from './flight';
+import {flightPath} from './flight';
 import {rockets} from './rockets';
 import {dust,emission} from './atmosphere';
-import {stars,roots,groups,children,links,get,relations,parent,graph} from './model';
+import {stars,roots,groups,children,get,relations,parent,graph} from './model';
 import {tau,clamp,glow,firmament,distant,halo} from './sky';
 import type {CelestialNode,Vec3} from '../types';
 import {options as o,color,quality} from './options';
 import {horizon,gpu} from './horizon';
 const canvas=window.document.querySelector('canvas')!,g=canvas.getContext('2d',{alpha:false})!;
+// Keep the full-resolution sky independent of live graph, jets and lens updates.
+const skyLayer=makeElement('canvas'),skyContext=skyLayer.getContext('2d',{alpha:false})!;
+let skyTime=-Infinity,skyX=0,skyY=0,skyZoom=0,skyYaw=0,skyTilt=0,skyProgress=0;
+// Distant stars share the same camera translation. Keep a small margin
+// for dragging and refresh only on depth parallax or a twinkle change.
+const farLayer=makeElement('canvas'),far=farLayer.getContext('2d')!;
+let farTime=-Infinity,farX=0,farY=0,farYaw=0,farTilt=0;
 const vaultName=window.document.getElementById('vault-name')!;
 vaultName.textContent=source.vaultName;
 const layer=window.document.getElementById('labels')!,tip=window.document.getElementById('tip')!;
@@ -30,9 +37,22 @@ const hubs=new Map<string,{x:number,y:number,z:number,r:number,a:number,light:nu
 let centerX=0,centerY=0,holeX=0,holeY=0,blackR=0,progress=0,started=false;
 const names=new Map<string,HTMLButtonElement>();
 let act:(id:string)=>void=()=>{},home:()=>void=()=>{},toggle:()=>void=()=>{},summary:()=>void=()=>{};
+const compact=matchMedia('(max-width:759px), (pointer:coarse) and (max-width:1024px)');
+const reader=window.document.getElementById('reader')!;
+const path=window.document.getElementById('path')!;
+let topEdge=0,bottomEdge=0,sideInset=0;
+function measurePanel(){
+ if(!mobile||!panel||zen)return;
+ // Read only on layout changes. offsetTop ignores the reader's entrance animation.
+ topEdge=path.offsetTop+path.offsetHeight;
+ bottomEdge=reader.offsetTop;
+ sideInset=Math.max(reader.offsetLeft,W-reader.offsetLeft-reader.offsetWidth,0);
+}
 function resize(){
- W=innerWidth;H=innerHeight;mobile=W<760;dpr=Math.min(devicePixelRatio||1,quality().resolution);
+ W=innerWidth;H=innerHeight;mobile=compact.matches;dpr=Math.min(devicePixelRatio||1,quality().resolution);
+ skyTime=farTime=-Infinity;labelSizes.clear();
  orient();canvas.width=W*dpr;canvas.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+ skyLayer.width=canvas.width;skyLayer.height=canvas.height;skyContext.setTransform(dpr,0,0,dpr,0,0);
 }
 function label(n:CelestialNode){
  const e=makeElement('button');e.className='tag '+n.kind;e.dataset.id=n.id;
@@ -44,9 +64,9 @@ function label(n:CelestialNode){
  layer.append(e);names.set(n.id,e);
 }
 function labels(){
- names.clear();layer.replaceChildren();hot='';tip.hidden=true;
+ labelSizes.clear();names.clear();layer.replaceChildren();hot='';tip.hidden=true;
  if(chosen){
-   label(get(chosen));for(const id of [...(links.get(chosen)||[])].slice(0,5))label(get(id));
+   label(get(chosen));
  }else if(focus){
    const list=children(focus);
    if(visibleByGroup.get(focus)?.length)label(get(focus));
@@ -65,18 +85,18 @@ function project(x:number,y:number,z:number,ax:number,ay:number):Vec3{
 const baseAngles=[-.16,3.43,1.49,4.42,2.44,.68,5.29];
 
 let zoomBase=1;
-type Flight={clock:number,yaw:number,tilt:number,zoom:number,x:number,y:number,focus:string,chosen:string,zen:boolean};
+type Flight={path:ReturnType<typeof flightPath>,clock:number,yaw:number,tilt:number,zoom:number,x:number,y:number,focus:string,chosen:string,zen:boolean};
 let flight:Flight|undefined;
 
 function flightPose(f:Flight,dt:number){
  f.clock+=dt;
- const path=leg(f.clock);
+ const path=f.path(f.clock);
  const u=clamp(f.clock/8),blend=u*u*(3-2*u);
  yaw=f.yaw+path.yaw;
  tilt=f.tilt*(1-blend)+path.tilt*blend;
  return {...path,blend};
 }
-let panX=0,panY=0,anchorX=0,anchorY=0,leftPanel=false,upperPanel=false;
+let panX=0,panY=0,anchorX=0,anchorY=0,leftPanel=false;
 let extent=1;
 const visibleByGroup=new Map<string,typeof points>();
 for(const p of points)for(const id of p.ancestry){
@@ -93,8 +113,9 @@ function marker(id:string){
  return {x:W*.5,y:H*.5}
 }
 function orient(){
- leftPanel=panel&&!mobile&&anchorX>.5;upperPanel=panel&&mobile&&anchorY>.51;
- window.document.body.classList.toggle('west-panel',leftPanel);window.document.body.classList.toggle('upper-panel',upperPanel);
+ leftPanel=panel&&!mobile&&anchorX>.5;
+ window.document.body.classList.toggle('west-panel',leftPanel);
+ measurePanel();
 }
 // One continuous world. Containment never changes the coordinates during selection.
 let hovered:HTMLElement|null=null;
@@ -105,7 +126,7 @@ function clusterOf(id:string){
 // A replaced row can disappear without ever receiving pointerout.
 window.document.addEventListener('pointerover',e=>{
  if(e.pointerType==='touch'||!(isTarget(e.target,window.Element)))return;
- hovered=e.target.closest<HTMLElement>('.tag[data-id],.row[data-id]');wake();
+ hovered=e.target.closest<HTMLElement>('.tag[data-id],.row[data-id],.note-link[data-id]');wake();
 });
 window.document.addEventListener('pointerout',e=>{
  if(hovered&&(!(isTarget(e.relatedTarget,window.Node))||!hovered.contains(e.relatedTarget))){hovered=null;wake()}
@@ -154,7 +175,9 @@ function branchGain(path:string[]){
  }
  return fading;
 }
+let previewChanging=false;
 function rootPositions(rate:number){
+ previewChanging=false;
  if(hovered&&(!hovered.isConnected||!hovered.getClientRects().length))hovered=null;
  const id=zen?'':hovered?.dataset.id||(hot!=='core'&&(focus||index.has(hot))?hot:'');
  const local=previewBranch(id,rate);
@@ -169,6 +192,7 @@ function rootPositions(rate:number){
   const before=hubs.get(n.id)?.light??1;
   const target=preview?(preview===n.id?1.72:.16):1;
   const light=before+(target-before)*rate;
+  if(Math.abs(target-before)>.001)previewChanging=true;
   hubs.set(n.id,{light,x:x*k*extent*(mobile?.94:1.13)*radius,y:y*k*extent*(mobile?1.46:.93)*radius,z,r:extent*(.045+.36*density+Math.sqrt(n.totalNotes/population)*.25+.055*sparse+(groups.length<=2?.29:0))*k,a});
  }
 }
@@ -189,7 +213,7 @@ function deflection(r:number,z:number){
 function trails(cx:number,cy:number,R:number,opacity:number){
  g.save();g.translate(cx,cy);g.rotate(-.27+tilt*.3);
  for(let i=0;i<10;i++){
-   const a=i*2.445+time*(.112+(i%5)*.021),rx=R*(1.54+i%3*.13),ry=R*(1.27+(i%4)*.085);
+   const a=i*2.445+effectsTime*(.112+(i%5)*.021),rx=R*(1.54+i%3*.13),ry=R*(1.27+(i%4)*.085);
    const length=.28+(i%5)*.11;
    g.lineWidth=.68;g.strokeStyle=o.tone?(i%4?color().star:color().accent):i%4?'#deedff':'#ffe6c3';
    for(let j=0;j<20;j++){
@@ -208,7 +232,7 @@ function update(dt:number){
  rootPositions(reduced.matches?1:1-Math.exp(-dt*9));
  const R=Math.max(9,extent*(mobile?.146:.131))*o.radius*.01;
  progress=lerp(progress,focus?1:0);
- const selected=index.get(chosen),linked=links.get(chosen);
+ const selected=index.get(chosen);
  const reading=!!chosen&&!zen&&window.document.body.classList.contains('expanded');
  const candidates=focus?visibleByGroup.get(focus)??[]:points;
  for(const p of points){
@@ -220,16 +244,33 @@ function update(dt:number){
    p.depth=k;p.branchGain=branchGain(p.ancestry);
    [p.nx,p.ny]=clearCore(ax*d,ay*d,R*1.45+6,p.phase);
    const active=p.ancestry.includes(focus);
-   p.show=lerp(p.show,reading?.90:!focus||linked?.has(p.v.id)||p===selected?1:active?(chosen?.30:1):o.dim*.01);
+   p.show=lerp(p.show,reading?.90:!focus||p===selected?1:active?(chosen?.30:1):o.dim*.01);
  }
  const target=selected?{x:selected.nx,y:selected.ny}:mean(candidates,true);
  const pin=focus&&candidates.length>0;
  const magnification=pin?o.scale*.01*(selected?1.25:1+Math.min(.9,get(focus).depth*.44)):1;
- const nextZoom=goal*(pin?Math.max(zoomBase,magnification):1);
+ let scale=pin?Math.max(zoomBase,magnification):1;
+ const framed=mobile&&pin;
+ const sheet=framed&&panel&&!zen&&!reading;
+ const raised=sheet&&(selected||reader.classList.contains('list-open'));
+ const px=framed?W*.5:pin?anchorX*W:W*.5;
+ const py=raised?(topEdge+bottomEdge)*.5:framed?H*.5:pin?anchorY*H:H*.5;
+ if(framed&&!selected){
+   // Fit the projected points around their true centre. Keep manual pinch independent.
+   const halfWidth=Math.max(1,W*.5-(sheet?sideInset:0)-12);
+   const above=Math.max(1,py-(sheet?topEdge:0)-14);
+   const below=Math.max(1,(sheet?bottomEdge:H)-py-14);
+   let ratio=0;
+   for(const p of candidates){
+    const dy=p.ny-target.y;
+    ratio=Math.max(ratio,Math.abs(p.nx-target.x)/halfWidth,dy/(dy<0?-above:below));
+   }
+   if(ratio>0)scale=Math.min(scale,1/ratio);
+ }
+ const nextZoom=goal*scale;
  const startZoom=zoom;
  zoom=lerp(zoom,nextZoom);
  span=extent*zoom;
- const px=pin?anchorX*W:W*.5,py=pin?anchorY*H:H*.5;
  // Track the moving barycentre while scaling all positions around it.
  const tx=px+panX-(pin?target.x*zoom:0),ty=py+panY-(pin?target.y*zoom:0);
  if(visit&&flight){
@@ -239,22 +280,12 @@ function update(dt:number){
  }else if(pin){
   const wasX=holeX+target.x*startZoom,wasY=holeY+target.y*startZoom;
   holeX=lerp(wasX,px+panX)-target.x*zoom;holeY=lerp(wasY,py+panY)-target.y*zoom;
-  if(!selected||(Math.abs(wasX-px-panX)<5&&Math.abs(wasY-py-panY)<5)||reduced.matches){holeX=tx;holeY=ty}
+  if((!selected&&!framed)||(Math.abs(wasX-px-panX)<5&&Math.abs(wasY-py-panY)<5)||reduced.matches){holeX=tx;holeY=ty}
  }else{holeX=lerp(holeX,tx);holeY=lerp(holeY,ty)}
  centerX=holeX;centerY=holeY;blackR=R*zoom;hitCore=[holeX,holeY,blackR];
  for(const p of points){
    p.x=holeX+p.nx*zoom;p.y=holeY+p.ny*zoom;
    p.k=noteRadius(p.weight,zoom,mobile);
- }
- if(selected){
-   for(const id of linked||[]){
-    const q=index.get(id);if(!q)continue;
-    const dx=q.x-selected.x,dy=q.y-selected.y,d=Math.hypot(dx,dy)||1;
-    const limit=Math.min(W*(mobile?.30:.20),H*.235);
-    const factor=clamp(d,limit*.36,limit)/d;
-    const [u,v]=clearCore(selected.x+dx*factor-holeX,selected.y+dy*factor-holeY,blackR*1.45+q.k+1,q.phase);
-    q.x=holeX+u;q.y=holeY+v;
-   }
  }
  started=true;
  return candidates;
@@ -267,95 +298,117 @@ const orbits=halo.map(p=>{
    bx:-p.r*sa*si,by:p.r*ca*si,bz:p.r*Math.cos(p.inc),
    brightness:(.28+.65*p.lum)*(1-p.r*.082),size:.42+1.06*p.s};
 });
-function cosmos(){
+function cosmos(g:CanvasRenderingContext2D){
  const bw=Math.max(W*1.12,H*1.76),bh=bw/1.62;
  const offX=holeX-W/2,offY=holeY-H/2;
  g.drawImage(firmament(o.theme,o.tone,o.brightness,o.clouds),(W-bw)*.5+clamp(offX*.05,-W*.047,W*.047),(H-bh)*.5+clamp(offY*.05,-H*.04,H*.04),bw,bh);
  const gpuOn=gpu(),{accent,star:cool}=color();
  let warmPaint=false;
  g.fillStyle=cool;
- function star(x:number,y:number,alpha:number,s:number,warm:boolean){
+ function star(x:number,y:number,alpha:number,s:number,warm:boolean,g:CanvasRenderingContext2D,pad=6){
    if(!gpuOn){
     const d=deflection(Math.hypot(x-holeX,y-holeY)/blackR,-1);
     x=holeX+(x-holeX)*d;y=holeY+(y-holeY)*d;
    }
-   if(x<-6||x>W+6||y<-6||y>H+6)return;
+   if(x< -pad||x>W+pad||y< -pad||y>H+pad)return;
    g.globalAlpha=clamp(alpha);
    if(warm!==warmPaint){warmPaint=warm;g.fillStyle=warm?accent:cool}
    g.fillRect(x-s/2,y-s/2,s,s);
-   if(s>1.47)spot(warm?fire:white,x,y,4.4*s,alpha*.50);
+   if(s>1.47){
+    const radius=4.4*s;g.globalAlpha=clamp(alpha*.50);
+    g.drawImage(warm?fire:white,x-radius,y-radius,2*radius,2*radius);
+   }
  }
  const N=Math.min(distant.length,Math.round((mobile?700:2480)*o.stars/100*quality().particles));
- for(let i=0;i<N;i++){
-   const p=distant[i],k=.035+.15*p.z;
-   const x=((p.u*(W+40)+offX*k-yaw*32+p.z*8)%(W+40)+W+40)%(W+40)-20;
-   const y=((p.v*(H+40)+offY*k-tilt*24)%(H+40)+H+40)%(H+40)-20;
-   star(x,y,o.brightness*.01*(.22+.56*p.s)*(.84+.16*Math.cos(p.a+time*.83)),.51+1.23*p.s,p.z<.15);
+ const cached=gpuOn&&!mobile&&N>950&&canvas.width*canvas.height<5600000;
+ const shiftX=(farYaw-yaw)*32,shiftY=(farTilt-tilt)*24;
+ const refresh=!cached||effectsTime-farTime>.09||Math.abs(shiftX)>12||Math.abs(shiftY)>12||
+   Math.abs(farX-offX)+Math.abs(farY-offY)>3;
+ if(refresh){
+  const ctx=cached?far:g;
+  if(cached){
+   const w=Math.ceil((W+40)*dpr),h=Math.ceil((H+40)*dpr);
+   if(w!==farLayer.width||h!==farLayer.height){farLayer.width=w;farLayer.height=h}
+   far.setTransform(dpr,0,0,dpr,20*dpr,20*dpr);
+   far.clearRect(-20,-20,W+40,H+40);
+   far.fillStyle=cool;farTime=effectsTime;farX=offX;farY=offY;farYaw=yaw;farTilt=tilt;
+  }
+  for(let i=0;i<N;i++){
+    const p=distant[i],k=.035+.15*p.z;
+    const x=((p.u*(W+40)+offX*k-yaw*32+p.z*8)%(W+40)+W+40)%(W+40)-20;
+    const y=((p.v*(H+40)+offY*k-tilt*24)%(H+40)+H+40)%(H+40)-20;
+    star(x,y,o.brightness*.01*(.22+.56*p.s)*(.84+.16*Math.cos(p.a+effectsTime*.83)),.51+1.23*p.s,p.z<.15,ctx,20);
+  }
+ }
+ if(cached){
+  g.globalAlpha=1;warmPaint=false;
+  g.drawImage(farLayer,(refresh?0:shiftX)-20,(refresh?0:shiftY)-20,farLayer.width/dpr,farLayer.height/dpr);
  }
  const size=extent*.14*zoom;
  const cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
  const scale=clamp(Math.sqrt(zoom),.8,1.6);
  const count=Math.min(orbits.length,Math.round(orbits.length*o.swarm/170*quality().particles));
  for(let i=0;i<count;i++){
-   const p=orbits[i],a=p.a+time*p.rate;
+   const p=orbits[i],a=p.a+effectsTime*p.rate;
    const u=Math.cos(a),v=Math.sin(a);
    const px=u*p.ax+v*p.bx,py=u*p.ay+v*p.by,pz=v*p.bz;
    const x=px*cy-pz*sy,zz=px*sy+pz*cy,y=py*ct-zz*st;
    const k=1/(1-(zz*ct+py*st)*.043);
-   star(holeX+x*size*k,holeY+y*size*k,p.brightness*(.87+.13*Math.cos(p.phase+time)),p.size*k*scale,p.lum>.4);
+   star(holeX+x*size*k,holeY+y*size*k,p.brightness*(.87+.13*Math.cos(p.phase+effectsTime)),p.size*k*scale,p.lum>.4,g);
  }
 }
 function draw(){
  g.globalAlpha=1;g.globalCompositeOperation='source-over';
- cosmos();
- g.globalAlpha=1;
- dust(g,hubs,centerX,centerY,zoom,time,sparse,progress,focus,white);
- emission(g,centerX,centerY,blackR,time,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
+ // Refresh earlier when a camera move would displace a decorative star.
+ if(effectsTime-skyTime>=.015||Math.abs(centerX-skyX)+Math.abs(centerY-skyY)>.85||
+    Math.abs(zoom-skyZoom)*extent>.7||(Math.abs(yaw-skyYaw)+Math.abs(tilt-skyTilt))*span>.8||
+    Math.abs(progress-skyProgress)>.015||previewChanging){
+  skyTime=effectsTime;skyX=centerX;skyY=centerY;skyZoom=zoom;skyYaw=yaw;skyTilt=tilt;skyProgress=progress;
+  skyContext.globalAlpha=1;cosmos(skyContext);skyContext.globalAlpha=1;
+  dust(skyContext,hubs,centerX,centerY,zoom,effectsTime,sparse,progress,focus,white);
+ }
+ g.drawImage(skyLayer,0,0,skyLayer.width/dpr,skyLayer.height/dpr);
+ emission(g,centerX,centerY,blackR,effectsTime,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
  trails(centerX,centerY,span,1-progress*.88);
  g.globalCompositeOperation='lighter';
  if(!focus)for(const v of groups){
    const p=hubs.get(v.id)!;spot(white,centerX+p.x*zoom,centerY+p.y*zoom,p.r*zoom*1.36,.041*p.light);
  }
  g.globalCompositeOperation='source-over';g.globalAlpha=1;
- horizon(g,holeX,holeY,blackR,time,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
+ horizon(g,holeX,holeY,blackR,effectsTime,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
  g.globalCompositeOperation='lighter';
  const target=chosen&&!zen&&window.document.body.classList.contains('expanded')?'':chosen;
- const active=links.get(target);
- function lit(p:typeof points[number]){return !!target&&(p.v.id===target||p.ancestry.includes(target)||active?.has(p.v.id))}
  function segment(a:typeof points[number],b:typeof points[number]){
   g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);
  }
  routes.flights.length=0;
  const drawLines=showLinks&&o.lines>0;
- if(drawLines||o.meteors>0){
+ // In reading mode, relationships live exclusively in the page panel.
+ if(!chosen&&(drawLines||o.meteors>0)){
    // Connections follow the projected stars, not a second warped copy of them.
    g.save();g.beginPath();g.rect(0,0,W,H);g.moveTo(holeX+blackR,holeY);
    g.arc(holeX,holeY,blackR,0,tau);g.clip('evenodd');
    const muted=Math.min(1,...Array.from(hubs.values(),h=>h.light));
    // Batch local edges by the interpolated light of the dimmer endpoint.
-   const localLines=new Map<number,Path2D>();
-   g.lineWidth=.67;
-   for(let j=0;drawLines&&j<5;j++){
-    g.beginPath();
+   if(drawLines){
+    // Classify each link once, including while folder highlight fades.
+    const paths=Array.from({length:4},()=>new Map<number,Path2D>());
+    const near=(span*.17)**2,mid=(span*.39)**2;
     for(const {a,b}of edges){
-     const key=a.v.id===target||b.v.id===target;
-     if(!key&&(a.show<.27||b.show<.27))continue;
-     const dist=Math.hypot(a.x-b.x,a.y-b.y)/span;
-     const level=key?4:a.root!==b.root?0:dist<.17?3:dist<.39?2:1;
-     if(level!==j)continue;
+     if(a.show<.27||b.show<.27)continue;
+     const dist=(a.x-b.x)**2+(a.y-b.y)**2;
+     const level=a.root!==b.root?0:dist<near?3:dist<mid?2:1;
      const gain=Math.min(a.branchGain,b.branchGain);
-     if(gain===1){segment(a,b);continue}
-     let path=localLines.get(gain);
-     if(!path){path=new Path2D();localLines.set(gain,path)}
+     const layers=paths[level];
+     let path=layers.get(gain);
+     if(!path){path=new Path2D();layers.set(gain,path)}
      path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);
     }
-    g.strokeStyle=j===4?color().accent:color().line;g.lineWidth=j===4?.94:.6+sparse*.18;
-    g.globalAlpha=clamp([.028,.051,.098,.153,.8][j]*(j===4?1:1+sparse*1.02)*(target&&j<4?.6:1)*(mobile&&j!==4?.74:1)*muted*o.lines*.01);g.stroke();
-    const baseAlpha=g.globalAlpha;
-    for(const [gain,path] of localLines){
-      g.globalAlpha=clamp(baseAlpha*gain);g.stroke(path);
+    for(let j=0;j<paths.length;j++){
+     g.strokeStyle=color().line;g.lineWidth=.6+sparse*.18;
+     const alpha=clamp([.028,.051,.098,.153][j]*(1+sparse*1.02)*(mobile?.74:1)*muted*o.lines*.01);
+     for(const [gain,path] of paths[j]){g.globalAlpha=clamp(alpha*gain);g.stroke(path)}
     }
-    localLines.clear();
    }
    if(drawLines&&muted<.999){
      // During a preview keep only the local mesh bright. Batch by root.
@@ -371,9 +424,9 @@ function draw(){
  }
  for(const p of points){
    if(p.x<-14||p.y<-14||p.x>W+14||p.y>H+14||Math.hypot(p.x-holeX,p.y-holeY)<blackR*.98)continue;
-   const light=lit(p),gain=p.branchGain===1?hubs.get(p.root)!.light:p.branchGain,boost=Math.max(0,gain-1);
+   const light=p.v.id===target,gain=p.branchGain===1?hubs.get(p.root)!.light:p.branchGain,boost=Math.max(0,gain-1);
    const base=p.show*(light?1:target?.45:1);
-   const a=(base*Math.min(1,gain)+boost*(1.9-base))*(.78+.18*Math.sin(p.phase+time*1.87));
+   const a=(base*Math.min(1,gain)+boost*(1.9-base))*(.78+.18*Math.sin(p.phase+effectsTime*1.87));
    const s=p.k, gold=light||p.phase<.64;
    spot(gold?fire:white,p.x,p.y,s*(light?8:6.25)*(1+.55*boost),clamp(a*(.52+.14*p.depth)));
    if((p.weight>.82-sparse*.09||light)&&s>1)spot(ray,p.x,p.y,s*(5.25+sparse*2.7),clamp(a*.67));
@@ -383,9 +436,16 @@ function draw(){
  }
  g.globalAlpha=1;g.globalCompositeOperation='source-over';
 }
+const labelSizes=new Map<HTMLElement,[number,number]>();
 function placeNames(){
  if(zen)return;
- const vw=vaultName.offsetWidth,vy=holeY+blackR*1.52+7;
+ // Group layout reads before writes. Do not unhide collision-rejected tags to measure them every frame.
+ if(!labelSizes.has(vaultName)){
+  labelSizes.set(vaultName,[vaultName.offsetWidth,15]);
+  for(const e of names.values())e.hidden=false;
+  for(const e of names.values())labelSizes.set(e,[e.offsetWidth,e.offsetHeight]);
+ }
+ const vw=labelSizes.get(vaultName)![0],vy=holeY+blackR*1.52+7;
  vaultName.style.transform='translate3d('+holeX+'px,'+vy+'px,0) translateX(-50%)';
  const avoid:number[][]=[[holeX-vw/2,vy,holeX+vw/2,vy+15]],margin=mobile?8:18;
  for(const [id,e] of names){
@@ -396,13 +456,13 @@ function placeNames(){
    e.style.opacity=String(opacity);
    let x=p?.x??0,y=p?.y??0;
    if(!p){const m=marker(id);x=m.x;y=m.y}
-   const startX=leftPanel?Math.min(W*.35,342)+6:0;
-   const endX=panel&&!mobile&&!leftPanel?W-Math.min(W*.35,342):W;
-   const startY=upperPanel?104+Math.min(H*.31,244):panel?92:58;
-   const endY=panel&&mobile&&!upperPanel?H-Math.min(H*.41,320)-20:H-16;
+   const sheet=mobile&&panel;
+   const startX=sheet?sideInset:leftPanel?Math.min(W*.35,342)+6:0;
+   const endX=sheet?W-sideInset:panel&&!leftPanel?W-Math.min(W*.35,342):W;
+   const startY=sheet?topEdge+6:panel?92:58;
+   const endY=sheet?bottomEdge-6:H-16;
    if(x<startX-10||x>endX+10||y<startY-16||y>endY+10){e.hidden=true;continue}
-   e.hidden=false;
-   const w=e.offsetWidth,ht=e.offsetHeight;
+   const [w,ht]=labelSizes.get(e)!;
    const dir=x-w-8<startX+margin?1:x+w+8>endX-margin?-1:x<centerX?-1:1;
    const dx=clamp(x+(dir<0?-w-8:8),startX+margin,endX-w-margin);
    let dy=clamp(y-ht*.5-5,startY,endY-ht-5);
@@ -411,6 +471,7 @@ function placeNames(){
     const test=[dy-ht-8,dy+ht+8,dy-ht*2-12,dy+ht*2+12].find(fits);
     if(test===undefined){e.hidden=true;continue}dy=test;
    }
+   if(e.hidden)e.hidden=false;
    avoid.push([dx,dy,dx+w,dy+ht]);e.style.transform='translate3d('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px,0)';
    e.classList.toggle('picked',id===chosen||id===focus);e.classList.toggle('west',dir<0);
    if(!p&&(x<dx||x>dx+w||y<dy||y>dy+ht)){g.globalAlpha=opacity;g.fillStyle=color().accent;g.beginPath();g.arc(x,y,2,0,tau);g.fill();g.strokeStyle=color().accent;g.lineWidth=.8;g.beginPath();g.arc(x,y,5,0,tau);g.stroke();g.globalAlpha=1}
@@ -420,7 +481,7 @@ function nearest(x:number,y:number){
  if(Math.hypot(x-hitCore[0],y-hitCore[1])<hitCore[2]*1.18)return 'core';
  let id='',best=mobile?12:7;
  for(const [id,e] of names){if(!e.hidden&&!index.has(id)&&id!==focus){const p=marker(id);if(Math.hypot(p.x-x,p.y-y)<(mobile?14:9))return id}}
- for(const p of points){if(p.show<.18||focus&&!p.ancestry.includes(focus)&&!links.get(chosen)?.has(p.v.id))continue;const d=Math.hypot(x-p.x,y-p.y);if(d<best){best=d;id=p.v.id}}
+ for(const p of points){if(p.show<.18||focus&&!p.ancestry.includes(focus))continue;const d=Math.hypot(x-p.x,y-p.y);if(d<best){best=d;id=p.v.id}}
  if(!focus&&!id)for(const [key,h]of hubs){const m=marker(key);if(Math.hypot(m.x-x,m.y-y)<Math.max(12,h.r*.42*zoom)&&get(key).totalNotes>0)return key;}
  return id;
 }
@@ -429,12 +490,13 @@ const restore=returnView();
 for(const name of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown','input','change','click','scroll','resize'])
  window.addEventListener(name,()=>restore.activity(performance.now()),{passive:true,capture:true});
 window.document.addEventListener('visibilitychange',()=>restore.activity(performance.now()));
-let dirtyUntil=0,rocketTime=0;
+let dirtyUntil=0,rocketTime=0,effectsTime=0,orbitFactor=1;
 const wake=()=>{dirtyUntil=performance.now()+1650};
 for(const name of ['keydown','pointermove','pointerleave','pointerup','click','resize','wheel'])window.addEventListener(name,wake,{passive:true,capture:true});
 reduced.addEventListener('change',wake);
 function frame(now:number){
  if(!canvas.isConnected)return;
+ if(window.document.hidden||!W||!H){last=now;window.requestAnimationFrame(frame);return}
  const pose=restore.sample(now,o.returnDelay,!!flight||!!pointers.size||window.document.hidden||still,
    reduced.matches,yaw,tilt,panX,panY,goal);
  if(pose){
@@ -444,7 +506,12 @@ function frame(now:number){
  if(started&&(still||reduced.matches)&&now>dirtyUntil){last=now;window.requestAnimationFrame(frame);return}
  const dt=clamp((now-last)/1000,0,.09);last=now;
  if(!still&&!reduced.matches){
-   time+=dt*o.velocity*.01;
+   // Slow all selected clusters, with a second step for nested folders.
+   const speed=focus?(get(focus).parentFolderId ? .02 : .08):1;
+   orbitFactor+=(speed-orbitFactor)*(1-Math.exp(-dt*(speed<orbitFactor?18:9)));
+   const advance=dt*o.velocity*.01;
+   effectsTime+=advance;
+   time+=advance*orbitFactor;
    // Integrate speed changes without advancing the orbital clock or jumping between notes.
    rocketTime+=dt*o.rocketSpeed*.01;
  }
@@ -495,9 +562,13 @@ canvas.onpointerup=e=>{
 };
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onwheel=e=>{e.preventDefault();scene.zoom(Math.exp(-clamp(e.deltaY,-150,150)*.0027))};
+function layout(){measurePanel();wake()}
 export const scene={
+ layout,
  start(select:typeof act,reset:typeof home,zenToggle:typeof toggle,stats:typeof summary){
   if(location.search.includes('inspect=1'))Object.assign(window,{clusterProbe:()=>scene.inspect()});
+  const observer=new ResizeObserver(layout);
+  observer.observe(path);observer.observe(reader);
   act=select;home=reset;toggle=zenToggle;summary=stats;resize();window.addEventListener('resize',resize);labels();frame(performance.now());
  },
  set(id:string,withPanel:boolean){
@@ -513,6 +584,7 @@ export const scene={
   if(!id){restore.cancel();yaw=0;tilt=0}orient();labels();wake();
  },
  refresh(){
+    skyTime=farTime=-Infinity;
     if(started&&dpr!==Math.min(devicePixelRatio||1,quality().resolution))resize();
     white=glow(color().cloud);const rgb=color().accent.match(/[0-9a-f]{2}/gi)!.map(s=>parseInt(s,16)).join(',');
     fire=glow(rgb);wake()
@@ -525,7 +597,7 @@ export const scene={
  canFly(){return !!groups.length&&!still&&!reduced.matches&&!pointers.size},
  beginFlight(){
    if(flight||!scene.canFly())return false;
-   flight={clock:0,yaw,tilt,zoom,x:holeX/W,y:holeY/H,focus,chosen,zen};
+   flight={path:flightPath(),clock:0,yaw,tilt,zoom,x:holeX/W,y:holeY/H,focus,chosen,zen};
    hovered=null;zen=true;focus=chosen=hot='';tip.hidden=true;wake();return true;
  },
  takeOver(e:PointerEvent){
@@ -550,5 +622,5 @@ export const scene={
  zoom(f:number){goal=clamp(goal*f,.55,Math.max(goal,4))},
  pause(){still=!still;return still},
  links(){showLinks=!showLinks;return showLinks},
- zen(v:boolean){zen=v;hot='';tip.hidden=true;labels()},
+ zen(v:boolean){zen=v;hot='';tip.hidden=true;labels();layout()},
 };

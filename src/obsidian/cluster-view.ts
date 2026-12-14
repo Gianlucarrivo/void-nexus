@@ -70,6 +70,7 @@ export class ClusterView extends ItemView {
      webkit:Platform.isIosApp||Platform.isSafari,
      vaultName:this.app.vault.getName(),
      snapshot:{notes:snapshot.notes.filter(n=>!n.isAttachment),folders:snapshot.folders},
+     resolveLink:(path,from)=>this.app.metadataCache.getFirstLinkpathDest(path,from)?.path,
      read:id=>adapter.readNote(id),selected
    };
    this.activeSource=source;

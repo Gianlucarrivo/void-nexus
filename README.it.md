@@ -18,8 +18,12 @@ Scegli **Apri VOID Nexus** nelle impostazioni del plugin o nella palette dei com
 - Seleziona il buco nero dalla vista generale per vedere le statistiche. Da un dettaglio, selezionalo per tornare al centro.
 - Tocca o fai clic in alto a destra per rivelare **Impostazioni** e premi di nuovo per aprire il pannello. Con la tastiera puoi usare Tab e Invio.
 - Dopo una rotazione la camera torna alla vista standard dopo 5 secondi di inattività. Puoi cambiare il tempo o disattivare il rientro in **Navigazione**.
-- In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Puoi regolare la luminosità dei collegamenti e la velocità dei Rocket separatamente.
+- In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Puoi regolare la luminosità dei collegamenti e la velocità dei rocket separatamente. La velocità va dal 5% al 60% e il valore iniziale è 25%.
 - **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
+
+La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile il gruppo si centra sullo schermo. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa si adatta allo spazio libero sopra il pannello.
+
+Quando leggi una nota, puoi seguire i rimandi nel testo o scegliere una voce in **Collegamenti**. Le stelle mantengono le loro posizioni. Le linee e i rocket ricompaiono quando torni a una cartella o alla panoramica.
 
 ## Cartelle visibili
 

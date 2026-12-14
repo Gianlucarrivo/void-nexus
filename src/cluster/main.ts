@@ -1,4 +1,5 @@
 import './locale-init';
+import {previewNote} from './note-preview';
 import {folderPanel} from './folder-panel';
 import {tr,language} from '../i18n';
 import {makeElement,isTarget} from '../dom';
@@ -45,8 +46,11 @@ function row(n:CelestialNode,where=false,qty?:string){
 function heading(name:string,ic:string,close:()=>void){
  const h=el('div','','heading'),title=el('b',name);title.title=name;h.append(icon(ic),title,button(tr('Chiudi'),'close',close));return h;
 }
+const pagesByPath=new Map(pages.map(n=>[n.path,n.id]));
 function read(n:CelestialNode){
  const view=el('div','','scroll');view.tabIndex=0;
+ reader.classList.toggle('folder-sheet',n.kind!=='note');
+ reader.classList.remove('list-open');
  reader.replaceChildren(heading(n.title,n.kind==='note'?'planet':'folder',home),view);
  if(n.kind==='note'){
   const expand=button(tr('Espandi pagina'),'expand',()=>{});
@@ -57,11 +61,10 @@ function read(n:CelestialNode){
   if(!article.isConnected)return;
   article.replaceChildren();
   const raw=live?text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,'').trim():text.replace(/^---[\s\S]*?\n---\s*\n# [^\n]*\n/,'').split(tr('## Collegamenti di esempio'))[0].trim();
-  for(const line of raw.split('\n').filter(Boolean)){
-   if(line.startsWith('## '))article.append(el('h3',line.slice(3)));
-   else if(line.startsWith('- '))article.append(el('li',line.slice(2)));
-   else article.append(el('p',line))
-  }
+  previewNote(article,raw,n.title,path=>{
+    const dest=source.resolveLink?.(path,n.path);
+    return dest?pagesByPath.get(dest):undefined;
+  },id=>select(id));
   if(!raw)article.append(el('p',tr('Nota vuota.')));
   };
   article.textContent=tr('Caricamento…');
@@ -71,6 +74,16 @@ function read(n:CelestialNode){
   related.forEach(id=>view.append(row(get(id),true)));
  }else{
   const c=children(n.id);
+  const title=reader.querySelector('.heading b')!;
+  const toggleList=button(tr('Contenuto della cartella')+' · '+n.title,'chevrondown',()=>{
+   const open=reader.classList.toggle('list-open');
+   toggleList.setAttribute('aria-expanded',String(open));
+   scene.layout();
+  },n.title);
+  view.id='folder-items';toggleList.id='folder-toggle';
+  toggleList.setAttribute('aria-controls',view.id);
+  toggleList.setAttribute('aria-expanded','false');
+  title.after(toggleList);
   for(const folder of [true,false]){
    const list=c.filter(v=>(v.kind==='folder')===folder);if(!list.length)continue;
    view.append(el('div',(folder?tr('Sottocartelle'):tr('Note'))+' · '+list.length,'eyebrow'));
@@ -159,7 +172,10 @@ function mount(){
    by('info').textContent=source.hiddenFolders.length?tr('Nessuna nota visibile'):tr('Nessuna nota Markdown');
    if(source.hiddenFolders.length)by('info').append(button(tr('Cartelle visibili'),'folder',manageFolders,tr('Cartelle visibili')));
  }
- window.document.querySelector('canvas')!.onkeydown=e=>{if(e.key==='Enter'&&!zen)open()};
+ window.document.querySelector('canvas')!.onkeydown=e=>{if(e.key==='Enter'&&!zen){
+   // WebKit can forward the default click to the newly focused close button.
+   e.preventDefault();open();
+  }};
 
  shade.onclick=e=>{if(e.target===shade)closeModal()};
  const info=by('info');

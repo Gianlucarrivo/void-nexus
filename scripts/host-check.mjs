@@ -22,7 +22,7 @@ try{
  await p.addScriptTag({content:mock});
  await p.evaluate(({isSafari,appLanguage})=>{
    class ItemView{constructor(leaf){this.leaf=leaf;this.app=leaf.app;this.contentEl=document.createElement('main');this.contentEl.style='width:1100px;height:720px';document.body.append(this.contentEl)}}
-   const host=mock.createHost([new mock.TFile('Ricerca/Uno.md','Contenuto reale simulato <img src="https://invalid.local/x">'),new mock.TFile('Ricerca/Sezione/Due.md','Due'),new mock.TFile('Ricerca/Tre.md','Tre'),new mock.TFile('foto.png','xx')]);
+   const host=mock.createHost([new mock.TFile('Ricerca/Uno.md','# Uno\n**Collegamenti** · [[Ricerca/Sezione/Due#Info|Seconda pagina]] · [[Non trovata|Mancante]]\nContenuto reale simulato <img src="https://invalid.local/x">'),new mock.TFile('Ricerca/Sezione/Due.md','Due'),new mock.TFile('Ricerca/Tre.md','Tre'),new mock.TFile('foto.png','xx')]);
    host.cache.resolvedLinks['Ricerca/Uno.md']={'Ricerca/Sezione/Due.md':1,'foto.png':1};
    window.host=host;
    window.factories={html:0,svg:0};
@@ -70,6 +70,22 @@ try{
  assert(await frame.locator('#quality button').first().evaluate(n=>n instanceof n.ownerDocument.defaultView.HTMLButtonElement));
  assert.equal(await frame.locator('script').count(),0);
  assert.equal(await frame.locator('canvas').evaluate(c=>c.width),1100);
+ // A map click followed by Escape used to draw an outline around the whole viewport.
+ const map=frame.locator('canvas');
+ await map.click({position:{x:12,y:100}});
+ await p.keyboard.press('Escape');
+ const checkMapFocus=async()=>{
+   assert(await map.evaluate(c=>c===c.ownerDocument.activeElement),'Map retains keyboard focus');
+   assert.equal(await map.evaluate(c=>getComputedStyle(c).outlineStyle),'none','No full-window outline on map focus');
+   assert.equal(await frame.locator('#vault-name').evaluate(el=>getComputedStyle(el).textDecorationLine),'underline','Map focus is marked on the vault name');
+ };
+ await checkMapFocus();
+ await p.keyboard.press('Enter');
+ assert(await frame.locator('#dialog').isVisible());
+ assert(await frame.locator('#dialog button:focus-visible').evaluate(b=>getComputedStyle(b).outlineStyle!=='none'),'Keyboard focus stays visible on controls');
+ await p.keyboard.press('Escape');
+ assert(await frame.locator('#shade').isHidden());
+ await checkMapFocus();
  await p.locator('main').evaluate(el=>el.style.width='760px');
  await frame.locator('canvas[width="760"]').waitFor({state:'attached'});
  await p.locator('main').evaluate(el=>el.style.width='1100px');
@@ -91,9 +107,17 @@ try{
  await frame.locator('#find').click();await frame.locator('input[type=search]').fill('Uno');await frame.locator('input[type=search]').press('Enter');
  await frame.locator('article').getByText(/Contenuto reale simulato/).waitFor({timeout:4000});
  assert.equal(await frame.locator('article img').count(),0);
+ assert.equal(await frame.locator('article strong').count(),1);
+ assert.doesNotMatch(await frame.locator('article').textContent(),/\[\[|\*\*|^# Uno|Ricerca\/Sezione/);
+ assert.equal(await frame.locator('article button').allTextContents().then(a=>a.join()),'Seconda pagina');
+ assert.match(await frame.locator('article').textContent(),/Mancante/);
  assert.equal(await p.evaluate(()=>host.reads()),1);
  assert.equal(await frame.locator('#reader .row.note').count(),1);
  await p.screenshot({path:'prove3/simulated-host-'+expected+'.png'});
+ await frame.locator('article button').click();
+ await frame.locator('article').getByText('Due',{exact:true}).waitFor();
+ await frame.locator('#reader .row.note').click();
+ await frame.locator('article strong').waitFor();
  await p.evaluate(()=>{const f=host.store.get('Ricerca/Uno.md');f.text='Modificato';f.stat.mtime++;host.vault.trigger('modify',f)});
  await frame.getByText(it?'Aggiorna mappa':'Refresh map',{exact:true}).click({timeout:5500});
  await frame.locator('article').getByText('Modificato').waitFor({timeout:5000});

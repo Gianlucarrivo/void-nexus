@@ -7,11 +7,11 @@ import {drawParts,icon} from '../icons';
 import {aspects,tones,palette} from './colors';
 const delays=[0,1,3,5,10,15,30];
 const returnTimes=[0,3,5,10,15,30,60];
-const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:0,brightness:100,clouds:100,meteors:32,rocketSpeed:70,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
+const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:0,brightness:100,clouds:100,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
 const limits=[
  ['density',tr('Dispersione delle note'),40,160,'%'],['scale',tr('Zoom alla selezione'),120,260,'%'],['dim',tr('Luce degli altri cluster'),0,50,'%'],
  ['velocity',tr('Velocità orbitale'),0,250,'%'],['lines',tr('Luminosità dei collegamenti'),0,180,'%'],
- ['meteors',tr('Quantità'),0,32,''],['rocketSpeed',tr('Velocità'),10,250,'%'],
+ ['meteors',tr('Quantità'),0,32,''],['rocketSpeed',tr('Velocità'),5,60,'%'],
  ['radius',tr('Dimensione'),55,165,'%'],['tilt',tr('Inclinazione del disco'),-80,80,'°'],['bend',tr('Distorsione'),0,180,'%'],['swarm',tr('Stelle intorno al nucleo'),0,170,'%'],
  ['brightness',tr('Luminosità'),0,200,'%'],['clouds',tr('Nuvole'),0,200,'%'],['stars',tr('Stelle'),0,180,'%']
 ] as const;
@@ -27,6 +27,8 @@ try{
    if(name==='idle'&&delays.includes(value))options.idle=value;
    if(name==='theme'&&Number.isInteger(value)&&aspects[value])options.theme=value;
    if(name==='tone'&&Number.isInteger(value)&&tones[value])options.tone=value;
+   // Older versions saved the entire panel, even when only the theme changed.
+   if(name==='rocketSpeed'&&value===70)continue;
    for(const [key,,min,max] of limits)if(name===key)options[key]=Math.min(max,Math.max(min,value));
   }
  }
@@ -161,7 +163,7 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    if(name==='brightness')section(tr('Sfondo'));
    const row=makeElement('label'),bar=makeElement('input'),out=makeElement('output');
    row.textContent=title;bar.id='opt-'+name;bar.type='range';bar.min=String(min);bar.max=String(max);bar.setAttribute('aria-label',name==='meteors'?tr('Quantità Rocket'):name==='rocketSpeed'?tr('Velocità Rocket'):title);
-   if(name==='rocketSpeed')bar.step='5';
+   if(name==='rocketSpeed')bar.step='1';
    bar.oninput=()=>{options[name]=bar.valueAsNumber;update()};row.append(out,bar);body.append(row);
    controls.push(()=>{bar.value=String(options[name]);out.textContent=name==='meteors'&&options.meteors===0?'Off':bar.value+suffix});
  }
