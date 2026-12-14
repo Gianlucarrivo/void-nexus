@@ -1,3 +1,5 @@
+import './obsidian/locale-init';
+import {tr} from './i18n';
 import { ItemView, Notice, Plugin, PluginSettingTab, Setting, type WorkspaceLeaf } from 'obsidian';
 import { ClusterView, CLUSTER_VIEW } from './obsidian/cluster-view';
 import { NexusApp } from './ui';
@@ -28,8 +30,8 @@ class NexusView extends ItemView {
       this.adapter = undefined;
       this.contentEl.empty();
       const message = this.contentEl.createEl('p');
-      message.textContent = error instanceof Error ? error.message : 'Non riesco ad aprire VOID Nexus.';
-      const button = this.contentEl.createEl('button', { text: 'Riprova' });
+      message.textContent = error instanceof Error ? error.message : tr('Non riesco ad aprire VOID Nexus.');
+      const button = this.contentEl.createEl('button', { text: tr('Riprova') });
       button.addEventListener('click', () => { void this.onOpen(); }, { once: true });
     }
   }
@@ -49,8 +51,8 @@ class NexusSettingTab extends PluginSettingTab {
   // Indexed by Obsidian 1.13+. display() also supports older hosts.
   getSettingDefinitions() {
     return [{
-      name:'Personalizza l’universo',
-      desc:'Ordine e colori degli anelli, stelle, orbite e qualità grafica.',
+      name:tr('Personalizza l’universo'),
+      desc:tr('Ordine e colori degli anelli, stelle, orbite e qualità grafica.'),
       action:()=>{ void this.openPreferences(); }
     }];
   }
@@ -61,9 +63,9 @@ class NexusSettingTab extends PluginSettingTab {
   display(): void {
     const [entry]=this.getSettingDefinitions();
     this.containerEl.empty();
-    this.containerEl.createEl('p', { text: 'Anelli, aspetto, universo, movimento e accessibilità si regolano nella vista Nexus, con anteprima immediata.' });
-    new Setting(this.containerEl).setName(entry.name).setDesc(entry.desc).addButton(button => button.setButtonText('Apri impostazioni').onClick(entry.action));
-    this.containerEl.createEl('p', { text: 'Nexus legge i file locali e salva soltanto le proprie preferenze. La compatibilità su dispositivo fisico va verificata per questa versione.' });
+    this.containerEl.createEl('p', { text: tr('Anelli, aspetto, universo, movimento e accessibilità si regolano nella vista Nexus, con anteprima immediata.') });
+    new Setting(this.containerEl).setName(entry.name).setDesc(entry.desc).addButton(button => button.setButtonText(tr('Apri impostazioni')).onClick(entry.action));
+    this.containerEl.createEl('p', { text: tr('Nexus legge i file locali e salva soltanto le proprie preferenze. La compatibilità su dispositivo fisico va verificata per questa versione.') });
   }
 }
 
@@ -71,19 +73,19 @@ export default class VoidNexusPlugin extends Plugin {
   async onload(): Promise<void> {
     this.registerView(NEXUS_VIEW, leaf => new NexusView(leaf, this));
     this.registerView(CLUSTER_VIEW,leaf=>new ClusterView(leaf,this));
-    this.addCommand({id:'clusters',name:'Apri Cluster',callback:async()=>{
+    this.addCommand({id:'clusters',name:tr('Apri Cluster'),callback:async()=>{
       try{
         let leaf=this.app.workspace.getLeavesOfType(CLUSTER_VIEW)[0];
         if(!leaf){leaf=this.app.workspace.getLeaf('tab');await leaf.setViewState({type:CLUSTER_VIEW,active:true})}
         await this.app.workspace.revealLeaf(leaf);
-      }catch{new Notice('Impossibile aprire Cluster.')}
+      }catch{new Notice(tr('Impossibile aprire Cluster.'))}
     }});
-    this.addRibbonIcon('orbit', 'Apri VOID Nexus', () => { void this.activateView(); });
-    this.addCommand({ id: 'open', name: 'Apri universo', callback: () => { void this.activateView(); } });
-    this.addCommand({ id: 'search', name: 'Cerca cartelle e pagine', callback: async () => { (await this.activateView())?.nexus?.focusSearch(); } });
-    this.addCommand({ id: 'home', name: 'Torna a VOID', callback: async () => { (await this.activateView())?.nexus?.goHome(); } });
-    this.addCommand({ id: 'zen', name: 'Attiva o disattiva la modalità Zen', callback: async () => { (await this.activateView())?.nexus?.toggleZen(); } });
-    this.addCommand({ id: 'immersion', name: 'Attiva o disattiva immersione', callback: async () => { (await this.activateView())?.nexus?.toggleImmersion(); } });
+    this.addRibbonIcon('orbit', tr('Apri VOID Nexus'), () => { void this.activateView(); });
+    this.addCommand({ id: 'open', name: tr('Apri universo'), callback: () => { void this.activateView(); } });
+    this.addCommand({ id: 'search', name: tr('Cerca cartelle e pagine'), callback: async () => { (await this.activateView())?.nexus?.focusSearch(); } });
+    this.addCommand({ id: 'home', name: tr('Torna a VOID'), callback: async () => { (await this.activateView())?.nexus?.goHome(); } });
+    this.addCommand({ id: 'zen', name: tr('Attiva o disattiva la modalità Zen'), callback: async () => { (await this.activateView())?.nexus?.toggleZen(); } });
+    this.addCommand({ id: 'immersion', name: tr('Attiva o disattiva immersione'), callback: async () => { (await this.activateView())?.nexus?.toggleImmersion(); } });
     this.addSettingTab(new NexusSettingTab(this));
   }
 
@@ -97,7 +99,7 @@ export default class VoidNexusPlugin extends Plugin {
       await this.app.workspace.revealLeaf(leaf);
       return leaf.view instanceof NexusView ? leaf.view : null;
     } catch (error) {
-      new Notice(error instanceof Error ? error.message : 'Non riesco ad aprire VOID Nexus. Riprova dalla palette comandi.');
+      new Notice(error instanceof Error ? error.message : tr('Non riesco ad aprire VOID Nexus. Riprova dalla palette comandi.'));
       return null;
     }
   }

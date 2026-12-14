@@ -1,3 +1,4 @@
+import {tr} from './i18n';
 import type { Appearance, RootRing, Thresholds, Vec3, NexusSettings, Palette, RingPreference, ThemeName } from './types';
 
 export const PALETTES:Record<ThemeName,Palette>={
@@ -96,9 +97,9 @@ export function areaColor(area:string,a:Appearance):string{
 }
 export function contrast(a:string,b:string):number{const l=(s:string)=>{const c=[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};const x=l(a),y=l(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
 export function validatePreset(value:unknown):Appearance{
-  const p=record(value);if((p.schema!==1&&p.schema!==2)||p.product!=='void-nexus'||!p.appearance||typeof p.appearance!=='object')throw new Error('Preset non compatibile. Usa un file VOID Nexus con schema 1 o 2.');
-  const a=record(p.appearance);if(typeof a.theme!=='string'||!Object.hasOwn(PALETTES,a.theme))throw new Error('Il tema del preset non è riconosciuto.');
-  for(const group of ['paletteOverrides','areaColors']){const g=a[group];if(g!=null&&(typeof g!=='object'||Array.isArray(g)))throw new Error('Le mappe dei colori non sono valide.');for(const c of Object.values(g??{}))if(typeof c!=='string'||!hex.test(c))throw new Error('I colori devono avere formato #RRGGBB.');}
-  for(const key of ['glow','stars','dust','starBrightness','ringBrightness','tilt','bodyScale','systemSpacing','orbitSpeed','localDepth'])if(key in a&&(typeof a[key]!=='number'||!Number.isFinite(a[key])))throw new Error('Il preset contiene un valore numerico non valido.');
+  const p=record(value);if((p.schema!==1&&p.schema!==2)||p.product!=='void-nexus'||!p.appearance||typeof p.appearance!=='object')throw new Error(tr('Preset non compatibile. Usa un file VOID Nexus con schema 1 o 2.'));
+  const a=record(p.appearance);if(typeof a.theme!=='string'||!Object.hasOwn(PALETTES,a.theme))throw new Error(tr('Il tema del preset non è riconosciuto.'));
+  for(const group of ['paletteOverrides','areaColors']){const g=a[group];if(g!=null&&(typeof g!=='object'||Array.isArray(g)))throw new Error(tr('Le mappe dei colori non sono valide.'));for(const c of Object.values(g??{}))if(typeof c!=='string'||!hex.test(c))throw new Error(tr('I colori devono avere formato #RRGGBB.'));}
+  for(const key of ['glow','stars','dust','starBrightness','ringBrightness','tilt','bodyScale','systemSpacing','orbitSpeed','localDepth'])if(key in a&&(typeof a[key]!=='number'||!Number.isFinite(a[key])))throw new Error(tr('Il preset contiene un valore numerico non valido.'));
   return sanitizeAppearance(a);
 }

@@ -1,7 +1,7 @@
 {
   "name": "void-nexus",
-  "version": "0.8.9",
-  "description": "Universo locale 3D per Obsidian",
+  "version": "0.8.10",
+  "description": "Explore folders as 3D star clusters, follow links between notes, and read pages directly on the map.",
   "type": "module",
   "private": true,
   "scripts": {

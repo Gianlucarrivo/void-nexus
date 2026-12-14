@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import { App, Component, MarkdownRenderer, Notice, Plugin, TFile, TFolder, type EventRef, type Events, type TAbstractFile } from 'obsidian';
 import type { Adapter, FolderRecord, NexusSettings, NoteRecord, VaultSnapshot } from '../types';
 import { assignIdentities, explicitLinks, explicitParents, firstText, linkTarget, listValue, metadataAreas, reliableMetadataId, renameIdentities } from './metadata';
@@ -174,6 +175,7 @@ export class ObsidianAdapter implements Adapter {
     const cache = isAttachment ? null : this.app.metadataCache.getFileCache(file);
     const fm: Record<string, unknown> = cache?.frontmatter ?? {};
     const areas = metadataAreas(fm);
+    const explicitType = firstText(fm.tipo, fm.type);
     const links = Object.keys(this.app.metadataCache.resolvedLinks[file.path] ?? {})
       .map(path => this.identities[path]).filter((id): id is string => !!id);
     // Include metadata hierarchy only when the target exists. No fabricated file nodes.
@@ -202,8 +204,10 @@ export class ObsidianAdapter implements Adapter {
       id: this.identities[file.path], path: file.path,
       title: firstText(fm.title, fm.titolo, fm.nome, fm.name, file.basename),
       bytes: Math.max(0, file.stat.size), mtime: file.stat.mtime,
-      area: areas[0] ?? 'Da classificare', areas: areas.length ? areas : ['Da classificare'],
-      type: firstText(fm.tipo, fm.type) || (isAttachment ? 'Allegato' : 'Nota'),
+      area: areas[0] ?? tr('Da classificare'), areas: areas.length ? areas : [tr('Da classificare')],
+      // The original defaults are also saved filter keys. Translate only their labels.
+      type: explicitType || (isAttachment ? 'Allegato' : 'Nota'),
+      typeLabel: explicitType ? undefined : isAttachment ? tr('Allegato') : tr('Nota'),
       tags, aliases: listValue(fm.aliases ?? fm.alias),
       summary: firstText(fm.sintesi, fm.descrizione, fm.summary, fm.description),
       status: firstText(fm.stato, fm.status) || undefined,
@@ -235,9 +239,9 @@ export class ObsidianAdapter implements Adapter {
     if (!this.loaded || this.disposed || (!this.dirty.size && !this.structureDirty)) return;
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => { void this.flush().catch(error => {
-      if (!this.saveError) new Notice('VOID Nexus: preferenze o identità non salvate. Riapri la vista e riprova.');
+      if (!this.saveError) new Notice(tr('VOID Nexus: preferenze o identità non salvate. Riapri la vista e riprova.'));
       this.saveError = error instanceof Error ? error : new Error(String(error));
-      console.error('VOID Nexus: aggiornamento locale non riuscito', error);
+      console.error(tr('VOID Nexus: aggiornamento locale non riuscito'), error);
     }); }, 140);
   }
 
@@ -355,17 +359,17 @@ export class ObsidianAdapter implements Adapter {
   private resolveFile(id: string): TFile {
     const path = this.fileById.get(id);
     const file = path ? this.app.vault.getAbstractFileByPath(path) : null;
-    if (!(file instanceof TFile)) throw new Error('Il file non è più disponibile. Torna all’elenco per aggiornare la selezione.');
+    if (!(file instanceof TFile)) throw new Error(tr('Il file non è più disponibile. Torna all’elenco per aggiornare la selezione.'));
     return file;
   }
 
   async readNote(id: string): Promise<string> {
     const file = this.resolveFile(id);
-    if (file.extension.toLowerCase() !== 'md') throw new Error('Questo è un allegato. Usa Apri allegato per visualizzarlo in Obsidian.');
+    if (file.extension.toLowerCase() !== 'md') throw new Error(tr('Questo è un allegato. Usa Apri allegato per visualizzarlo in Obsidian.'));
     try {
       return await this.cachedContent(file);
     } catch (error) {
-      throw new Error(`Non riesco a leggere “${file.basename}”. Riapri la nota in Obsidian e riprova.`, { cause: error });
+      throw new Error(tr("Non riesco a leggere “{0}”. Riapri la nota in Obsidian e riprova.", file.basename), { cause: error });
     }
   }
 
@@ -453,7 +457,7 @@ export class ObsidianAdapter implements Adapter {
       if (i % 20 === 0) await yieldToUi();
     }
     if (this.disposed || generation !== this.searchGeneration || contentGeneration !== this.contentGeneration) return [];
-    if (failures.length) throw new Error(`Ricerca incompleta: ${failures.length} file non leggibili. Riprova dopo la sincronizzazione.`);
+    if (failures.length) throw new Error(tr("Ricerca incompleta: {0} file non leggibili. Riprova dopo la sincronizzazione.", failures.length));
     this.previousSearch = { query: normalized, paths: matchingPaths, ids: result.slice(), contentGeneration };
     return result;
   }

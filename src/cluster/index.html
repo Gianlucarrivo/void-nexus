@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VOID Nexus · Cluster 03</title><style>/*css*/</style></head>
 <body>
-<canvas tabindex="0" aria-label="Mappa tridimensionale. Usa Cerca per navigare, Invio per il riepilogo."></canvas>
+<canvas tabindex="0"></canvas>
 <div id="vault-name"></div><div id="labels"></div><div id="tip" hidden></div>
 <header>
 <div id="lookup" role="search">
- <div class="entry"><input type="search" id="find" placeholder="Cerca note e cartelle" aria-label="Cerca per titolo, alias o percorso" role="combobox" aria-controls="matches" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search"><button id="dismiss" aria-label="Chiudi ricerca"></button></div>
- <div class="suggestions"><div id="match-count" class="eyebrow" role="status"></div><div id="matches" role="listbox" aria-label="Risultati" class="scroll" hidden></div></div>
-</div><button id="tune" aria-label="Impostazioni" aria-controls="prefs" aria-expanded="false"></button></header>
+ <div class="entry"><input type="search" id="find" role="combobox" aria-controls="matches" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search"><button id="dismiss"></button></div>
+ <div class="suggestions"><div id="match-count" class="eyebrow" role="status"></div><div id="matches" role="listbox" class="scroll" hidden></div></div>
+</div><button id="tune" aria-controls="prefs" aria-expanded="false"></button></header>
 <div id="path"></div>
 <div id="info"></div>
-<div id="veil" hidden></div><aside id="reader" aria-label="Lettura" hidden></aside>
-<div id="shade" hidden><section role="dialog" aria-modal="true" aria-label="Esplora" id="dialog"></section></div>
+<div id="veil" hidden></div><aside id="reader" hidden></aside>
+<div id="shade" hidden><section role="dialog" aria-modal="true" id="dialog"></section></div>
 <aside id="prefs" hidden></aside>
 
 

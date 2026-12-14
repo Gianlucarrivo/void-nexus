@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import {icon} from '../icons';
 
 /** Keep the same document, including its loaded content and scroll anchor. */
@@ -15,7 +16,7 @@ export function pageReader(reader:HTMLElement,veil:HTMLElement){
    const before=box.scrollTop;
    if(on)saved=before;
    expanded=on;veil.hidden=!on;window.document.body.classList.toggle('expanded',on);
-   const name=on?'Riduci pagina':'Espandi pagina';
+   const name=on?tr('Riduci pagina'):tr('Espandi pagina');
    control.title=name;control.setAttribute('aria-label',name);control.setAttribute('aria-expanded',String(on));
    control.replaceChildren(icon(on?'shrink':'expand'));
    if(!on&&Math.abs(expandedTop-before)<1)box.scrollTop=saved;

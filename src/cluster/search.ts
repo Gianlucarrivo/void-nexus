@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import {makeElement,isTarget} from '../dom';
 import {searchNodes} from '../core/graph';
 import {graph,pages} from './model';
@@ -16,7 +17,7 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
  const visible=()=>!list.hidden;
  function close(){
    if(!visible())return;
-   field.value='';field.placeholder='Cerca note e cartelle';field.setAttribute('aria-expanded','false');
+   field.value='';field.placeholder=tr('Cerca note e cartelle');field.setAttribute('aria-expanded','false');
    field.removeAttribute('aria-activedescendant');header.classList.remove('searching');
    list.hidden=true;list.replaceChildren();items=[];status.textContent='';field.blur();
  }
@@ -34,11 +35,11 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    active=-1;field.removeAttribute('aria-activedescendant');
    const q=field.value.trim();
    items=q?searchNodes(graph,q):pages.slice().sort((a,b)=>b.mtime-a.mtime).slice(0,8);
-   status.textContent=q?(items.length===1?'1 risultato':items.length+' risultati'):'Note recenti';
+   status.textContent=q?(items.length===1?tr('1 risultato'):items.length+tr(' risultati')):tr('Note recenti');
    list.replaceChildren();list.scrollTop=0;more();
    if(!items.length){
     const empty=makeElement('p');empty.className='notice';
-    empty.textContent='Nessun risultato. Prova un altro termine.';list.append(empty);
+    empty.textContent=tr('Nessun risultato. Prova un altro termine.');list.append(empty);
    }
  }
  function open(){
@@ -46,7 +47,7 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    window.document.getElementById('prefs')!.hidden=true;
    window.document.getElementById('tune')!.setAttribute('aria-expanded','false');
    header.classList.add('searching');field.setAttribute('aria-expanded','true');
-   field.placeholder='Titolo, alias o percorso';list.hidden=false;update();
+   field.placeholder=tr('Titolo, alias o percorso');list.hidden=false;update();
  }
  function highlight(i:number){
    if(!items.length)return;

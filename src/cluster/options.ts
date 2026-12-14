@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import {makeElement,makeSvg} from '../dom';
 import {source} from './source';
 import {qualityProfiles} from './render-profile';
@@ -7,11 +8,11 @@ const delays=[0,1,3,5,10,15,30];
 const returnTimes=[0,3,5,10,15,30,60];
 const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:0,brightness:100,clouds:100,meteors:32,rocketSpeed:70,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
 const limits=[
- ['density','Dispersione delle note',40,160,'%'],['scale','Zoom alla selezione',120,260,'%'],['dim','Luce degli altri cluster',0,50,'%'],
- ['velocity','Velocità orbitale',0,250,'%'],['lines','Luminosità dei collegamenti',0,180,'%'],
- ['meteors','Quantità',0,32,''],['rocketSpeed','Velocità',10,250,'%'],
- ['radius','Dimensione',55,165,'%'],['tilt','Inclinazione del disco',-80,80,'°'],['bend','Distorsione',0,180,'%'],['swarm','Stelle intorno al nucleo',0,170,'%'],
- ['brightness','Luminosità',0,200,'%'],['clouds','Nuvole',0,200,'%'],['stars','Stelle',0,180,'%']
+ ['density',tr('Dispersione delle note'),40,160,'%'],['scale',tr('Zoom alla selezione'),120,260,'%'],['dim',tr('Luce degli altri cluster'),0,50,'%'],
+ ['velocity',tr('Velocità orbitale'),0,250,'%'],['lines',tr('Luminosità dei collegamenti'),0,180,'%'],
+ ['meteors',tr('Quantità'),0,32,''],['rocketSpeed',tr('Velocità'),10,250,'%'],
+ ['radius',tr('Dimensione'),55,165,'%'],['tilt',tr('Inclinazione del disco'),-80,80,'°'],['bend',tr('Distorsione'),0,180,'%'],['swarm',tr('Stelle intorno al nucleo'),0,170,'%'],
+ ['brightness',tr('Luminosità'),0,200,'%'],['clouds',tr('Nuvole'),0,200,'%'],['stars',tr('Stelle'),0,180,'%']
 ] as const;
 export const options={...defaults};
 try{
@@ -53,20 +54,20 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  window.document.addEventListener('keydown',conceal);
  window.addEventListener('blur',conceal);
  const heading=makeElement('div');heading.className='heading';
- const label=makeElement('b');label.textContent='Impostazioni';heading.append(label);
- const close=makeElement('button');close.append(icon('close'));close.setAttribute('aria-label','Chiudi impostazioni');close.onclick=()=>set(false);
+ const label=makeElement('b');label.textContent=tr('Impostazioni');heading.append(label);
+ const close=makeElement('button');close.append(icon('close'));close.setAttribute('aria-label',tr('Chiudi impostazioni'));close.onclick=()=>set(false);
  heading.prepend(icon('settings'));heading.append(close);
  const body=makeElement('div');body.className='scroll';
  const section=(name:string)=>{const h=makeElement('div');h.className='eyebrow';h.textContent=name;body.append(h);return h};
- section('Navigazione');body.append(actions,camera);
+ section(tr('Navigazione'));body.append(actions,camera);
  const returnRow=makeElement('label');returnRow.className='return-view';
- returnRow.append('Rientro dopo la rotazione');
+ returnRow.append(tr('Rientro dopo la rotazione'));
  const delay=makeElement('select');delay.id='return-delay';
- for(const n of returnTimes)delay.add(new Option(n?n+' s':'Disattivato',String(n)));
+ for(const n of returnTimes)delay.add(new Option(n?n+' s':tr('Disattivato'),String(n)));
  delay.onchange=()=>{options.returnDelay=Number(delay.value);update()};
  returnRow.append(delay);body.append(returnRow);
- section('Interfaccia');
- const mode=makeElement('div');mode.id='mode';mode.setAttribute('role','group');mode.setAttribute('aria-label','Interfaccia');body.append(mode);
+ section(tr('Interfaccia'));
+ const mode=makeElement('div');mode.id='mode';mode.setAttribute('role','group');mode.setAttribute('aria-label',tr('Interfaccia'));body.append(mode);
  const media=matchMedia('(prefers-color-scheme: dark)');
  const host=window.nexusSource?window.parent.document.body:null;
  const applyMode=()=>{
@@ -79,11 +80,11 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    observer.observe(host,{attributes:true,attributeFilter:['class']});
    window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
  }
- section('Qualità grafica');
+ section(tr('Qualità grafica'));
  const qualityBar=makeElement('div');qualityBar.id='quality';
- qualityBar.setAttribute('role','group');qualityBar.setAttribute('aria-label','Qualità grafica');
+ qualityBar.setAttribute('role','group');qualityBar.setAttribute('aria-label',tr('Qualità grafica'));
  body.append(qualityBar);
- section('Aspetto della galassia');
+ section(tr('Aspetto della galassia'));
  const themes=makeElement('div');themes.className='themes';body.append(themes);
  const controls:Array<()=>void>=[];
  controls.push(()=>{delay.value=String(options.returnDelay)});
@@ -91,9 +92,9 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    applyMode();
    window.document.documentElement.dataset.theme=String(options.theme);
    controls.forEach(f=>f());redraw();
-   if(store)try{source.saveVisuals(options)}catch{message.textContent='Preferenze disponibili solo in questa scheda.'}
+   if(store)try{source.saveVisuals(options)}catch{message.textContent=tr('Preferenze disponibili solo in questa scheda.')}
  };
- ['Auto','Chiara','Scura'].forEach((label,i)=>{
+ ['Auto',tr('Chiara'),tr('Scura')].forEach((label,i)=>{
    const b=makeElement('button');b.textContent=label;
    b.onclick=()=>{options.mode=i;update()};
    controls.push(()=>b.setAttribute('aria-pressed',String(options.mode===i)));
@@ -134,37 +135,37 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    });
  });
  controls.push(()=>{current.textContent=options.tone?tones[options.tone].title+' · '+tones[options.tone].name:aspects[options.theme].name});
- section('Sorvolo');
+ section(tr('Sorvolo'));
  const flight=makeElement('div');flight.className='flight';
- const idle=makeElement('select');idle.id='idle';idle.setAttribute('aria-label','Avvio dopo inattività');
- for(const n of delays)idle.add(new Option(n?'Dopo '+n+' min':'Solo manuale',String(n)));
+ const idle=makeElement('select');idle.id='idle';idle.setAttribute('aria-label',tr('Avvio dopo inattività'));
+ for(const n of delays)idle.add(new Option(n?tr('Dopo ')+n+' min':tr('Solo manuale'),String(n)));
  idle.onchange=()=>{options.idle=Number(idle.value);update()};
- const launch=makeElement('button');launch.append(icon('play'),'Avvia ora');launch.id='fly';
+ const launch=makeElement('button');launch.append(icon('play'),tr('Avvia ora'));launch.id='fly';
  launch.onclick=()=>{if(available()){set(false);fly()}};
  const hint=makeElement('small');hint.className='flight-hint';
  const syncFlight=()=>{
    launch.disabled=!available();
    hint.textContent=launch.disabled
-    ?(matchMedia('(prefers-reduced-motion: reduce)').matches?'Sorvolo sospeso con movimento ridotto.':'Riprendi il movimento su una mappa con note per avviare il sorvolo.')
-    :'Trascina per proseguire dalla vista attuale. Esc ripristina la vista precedente.';
+    ?(matchMedia('(prefers-reduced-motion: reduce)').matches?tr('Sorvolo sospeso con movimento ridotto.'):tr('Riprendi il movimento su una mappa con note per avviare il sorvolo.'))
+    :tr('Trascina per proseguire dalla vista attuale. Esc ripristina la vista precedente.');
  };
  flight.append(idle,launch);body.append(flight,hint);
  controls.push(()=>{idle.value=String(options.idle);syncFlight()});
  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',syncFlight);
 
  for(const [name,title,min,max,suffix]of limits){
-   if(name==='meteors')section('Rocket');
+   if(name==='meteors')section(tr('Rocket'));
    if(name==='density')section('Cluster');
-   if(name==='radius')section('Buco nero');
-   if(name==='brightness')section('Sfondo');
+   if(name==='radius')section(tr('Buco nero'));
+   if(name==='brightness')section(tr('Sfondo'));
    const row=makeElement('label'),bar=makeElement('input'),out=makeElement('output');
-   row.textContent=title;bar.id='opt-'+name;bar.type='range';bar.min=String(min);bar.max=String(max);bar.setAttribute('aria-label',title+(['meteors','rocketSpeed'].includes(name)?' Rocket':''));
+   row.textContent=title;bar.id='opt-'+name;bar.type='range';bar.min=String(min);bar.max=String(max);bar.setAttribute('aria-label',name==='meteors'?tr('Quantità Rocket'):name==='rocketSpeed'?tr('Velocità Rocket'):title);
    if(name==='rocketSpeed')bar.step='5';
    bar.oninput=()=>{options[name]=bar.valueAsNumber;update()};row.append(out,bar);body.append(row);
    controls.push(()=>{bar.value=String(options[name]);out.textContent=name==='meteors'&&options.meteors===0?'Off':bar.value+suffix});
  }
- const reset=makeElement('button');reset.className='reset';reset.textContent='Ripristina valori iniziali';
+ const reset=makeElement('button');reset.className='reset';reset.textContent=tr('Ripristina valori iniziali');
  reset.onclick=()=>{Object.assign(options,defaults);update()};
- const message=makeElement('p');message.className='notice';message.textContent='Trascina per ruotare. Per spostare la vista, trascina tenendo premuto Maiusc o il tasto destro. Su touch, un dito ruota e due dita regolano lo zoom.';
+ const message=makeElement('p');message.className='notice';message.textContent=tr('Trascina per ruotare. Per spostare la vista, trascina tenendo premuto Maiusc o il tasto destro. Su touch, un dito ruota e due dita regolano lo zoom.');
  body.append(reset,message);prefs.append(heading,body);update(false);return syncFlight;
 }

@@ -1,3 +1,4 @@
+import {tr,language} from '../i18n';
 import {makeElement} from '../dom';
 import {mountCluster} from './mount-cluster';
 import {watchSafeArea} from './safe-area';
@@ -37,12 +38,13 @@ export class ClusterView extends ItemView {
    }catch{
     if(this.adapter!==adapter)return;
     this.disposeView();
-    this.contentEl.textContent='Impossibile leggere la mappa. Riapri la vista Cluster.';
+    this.contentEl.textContent=tr('Impossibile leggere la mappa. Riapri la vista Cluster.');
    }
  }
  private mount(snapshot:VaultSnapshot,adapter:ObsidianAdapter,selected?:string){
    this.latest=undefined;
    const source:Source={
+     language,
      loadVisuals:():unknown=>this.app.loadLocalStorage('void-nexus-cluster3-visual'),
      saveVisuals:value=>this.app.saveLocalStorage('void-nexus-cluster3-visual',{...value}),
      webkit:Platform.isIosApp||Platform.isSafari,
@@ -59,7 +61,7 @@ export class ClusterView extends ItemView {
      this.stopInsets?.();this.stopInsets=watchSafeArea(frame);
      frame.contentWindow.nexusSource=source;
      mountCluster(frame.contentWindow);
-     const refresh=makeElement('button',doc);refresh.id='refresh-map';refresh.textContent='Aggiorna mappa';
+     const refresh=makeElement('button',doc);refresh.id='refresh-map';refresh.textContent=tr('Aggiorna mappa');
      refresh.hidden=!this.latest;
      refresh.onclick=()=>{if(this.latest&&this.adapter===adapter)this.mount(this.latest,adapter,source.selected)};
      doc.body.append(refresh);

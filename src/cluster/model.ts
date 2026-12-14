@@ -1,3 +1,4 @@
+import {language} from '../i18n';
 import {buildGraph,calibrateThresholds,ROOT_ID,stableHash} from '../core/graph';
 import type {CelestialNode,Vec3} from '../types';
 import {seed,tau} from './sky';
@@ -7,7 +8,7 @@ const {notes,folders}=source.snapshot;
 export const graph=buildGraph({notes,folders},{thresholds:calibrateThresholds(notes),parentOverrides:{},bodyScale:1,systemSpacing:1});
 export const get=(id:string)=>graph.byId.get(id)!;
 export const roots=[...graph.rootFolderIds,ROOT_ID].map(get).filter(Boolean).sort((a,b)=>b.totalNotes-a.totalNotes);
-export const children=(id:string)=>(graph.children.get(id)||[]).map(get).sort((a,b)=>Number(b.kind==='folder')-Number(a.kind==='folder')||b.totalNotes-a.totalNotes||b.mtime-a.mtime||a.title.localeCompare(b.title,'it'));
+export const children=(id:string)=>(graph.children.get(id)||[]).map(get).sort((a,b)=>Number(b.kind==='folder')-Number(a.kind==='folder')||b.totalNotes-a.totalNotes||b.mtime-a.mtime||a.title.localeCompare(b.title,language));
 export const pages=graph.nodes.filter(n=>n.kind==='note');
 const small=pages.length<=50||!roots.some(n=>n.totalNotes>2);
 export const groups=roots.filter(n=>n.totalNotes>(small?0:2));

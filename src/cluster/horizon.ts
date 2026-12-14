@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import {makeElement} from '../dom';
 import {source as host} from './source';
 import {quasar} from './quasar';
@@ -176,7 +177,7 @@ function engine(){
  };
 }
 let render:ReturnType<typeof engine>;
-try{render=engine()}catch(e){console.warn('Lente Canvas',e)}
+try{render=engine()}catch(e){console.warn(tr('Lente Canvas'),e)}
 // Fallback for embedded browsers without WebGL2. Project inclined annuli and
 // distinguish the near half from the arcs occluded by the spherical shadow.
 function annuli(g:CanvasRenderingContext2D,x:number,y:number,r:number,t:number,inc:number,a:number){

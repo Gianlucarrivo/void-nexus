@@ -6,30 +6,34 @@ Open a folder of photography notes, pick a shot of the Milky Way, and follow its
 
 [![Cluster walkthrough showing a folder, a linked note, search, theme controls and a flyover](./images/void-nexus-tour.webp)](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)
 
-The tour uses a sample vault with **180 notes and 585 links**. The interface is in Italian. The video has English captions and no audio.
+The tour uses a sample vault with **180 notes and 585 links**. The video was recorded in Italian with English captions and no audio.
+
+## Language
+
+VOID Nexus follows the language you choose in **Obsidian → Settings → General**. If you choose Italian, both views and the command palette use Italian. All other languages use English. The plugin leaves your note text, titles, folder names and metadata as written.
 
 ## Find your way around
 
-Open the command palette and choose **VOID Nexus → Apri Cluster**. Your top-level folders appear as clusters. Each star represents a Markdown note, and its size reflects the file size. Trails travel along links between notes.
+Open the command palette and choose **VOID Nexus → Open Cluster**. Your top-level folders appear as clusters. Each star represents a Markdown note, and its size reflects the file size. Trails travel along links between notes.
 
 - **Explore** by dragging to rotate and scrolling or pinching to zoom. Select a folder to bring it closer while the others fade.
 - **Read** by selecting a star. Expand the page for more room or choose a linked note to move to its cluster.
 - **Search** with `/` or the field at the top. Type part of a title, alias, or path.
 - **Return** by selecting the black hole. From the overview, select it again for note counts and the most connected pages.
 
-For a second view, choose **Apri universo**. Orbite arranges folders in concentric rings and lets you filter the map or include attachments.
+For a second view, choose **Open universe**. Orbits arranges folders in concentric rings and lets you filter the map or include attachments.
 
 ## Make the map yours
 
-Click or tap the top-right corner once to reveal **Impostazioni**, then again to open it. Combine five black hole styles with ten color palettes. Adjust star density, cloud cover, orbital speed and the number and speed of the moving trails. You can hide the link lines and keep the trails.
+Click or tap the top-right corner once to reveal **Settings**, then again to open it. Combine five black hole styles with ten color palettes. Adjust star density, cloud cover, orbital speed and the number and speed of the moving trails. You can hide the link lines and keep the trails.
 
-**Zen** hides the controls. **Sorvolo** starts a slow camera flyover after an idle period. Drag to take over at the current angle and zoom, or press `Esc` to exit. After a manual rotation the camera normally returns to the standard view after five seconds. Change the delay or turn it off under **Navigazione**.
+**Zen** hides the controls. **Flyover** starts a slow camera flyover after an idle period. Drag to take over at the current angle and zoom, or press `Esc` to exit. After a manual rotation the camera normally returns to the standard view after five seconds. Change the delay or turn it off under **Navigazione**.
 
 ## Local data and compatibility
 
 VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. Cluster uses Obsidian’s local index of folders, Markdown files and resolved links. It reads a note’s text when you select it and shows a basic Markdown preview. Select **Aggiorna mappa** to refresh the graph after a change.
 
-Your notes stay unchanged. Orbite also lists attachments and can store file paths and identifiers in its settings. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
+Your notes stay unchanged. Orbits also lists attachments and can store file paths and identifiers in its settings. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
 
 Requires Obsidian 1.8.0 or later. Cluster uses WebGL 2 for the full lens effect and falls back to a simpler Canvas view. The walkthrough and screenshots were captured with simulated Obsidian APIs using sample data. Mobile screenshots use a phone-sized viewport.
 

@@ -9,7 +9,9 @@ assert.doesNotMatch(pluginCode,/createElement\s*\(\s*['"]script['"]/i,'Cluster m
 for(const engine of [webkit,chromium]){
 const b=await engine.launch();
 try{
- const p=await b.newPage({viewport:{width:1200,height:800},reducedMotion:'reduce'});
+ for(const [appLanguage,expected] of [['it-CH','it'],['en-GB','en'],['fr','en']]){
+ const it=expected==='it';
+ const p=await b.newPage({locale:it?'en-US':'it-IT',viewport:{width:1200,height:800},reducedMotion:'reduce'});
  p.setDefaultTimeout(9000);
  const errors=[],requests=[];
  p.on('pageerror',e=>errors.push(String(e)));p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())});
@@ -18,7 +20,7 @@ try{
  await p.evaluate(()=>{document.body.replaceChildren();document.head.replaceChildren()});
  await p.addStyleTag({path:'styles.css'});
  await p.addScriptTag({content:mock});
- await p.evaluate(isSafari=>{
+ await p.evaluate(({isSafari,appLanguage})=>{
    class ItemView{constructor(leaf){this.leaf=leaf;this.app=leaf.app;this.contentEl=document.createElement('main');this.contentEl.style='width:1100px;height:720px';document.body.append(this.contentEl)}}
    const host=mock.createHost([new mock.TFile('Ricerca/Uno.md','Contenuto reale simulato <img src="https://invalid.local/x">'),new mock.TFile('Ricerca/Due.md','Due'),new mock.TFile('Ricerca/Tre.md','Tre'),new mock.TFile('foto.png','xx')]);
    host.cache.resolvedLinks['Ricerca/Uno.md']={'Ricerca/Due.md':1,'foto.png':1};
@@ -26,28 +28,36 @@ try{
    window.factories={html:0,svg:0};
    window.createEl=tag=>{window.factories.html++;return document.createElement(tag)};
    window.createSvg=tag=>{window.factories.svg++;return document.createElementNS('http://www.w3.org/2000/svg',tag)};
-   window.require=()=>({...mock,Platform:{isIosApp:false,isSafari},ItemView,PluginSettingTab:class{},Setting:class{}});
+   window.require=()=>({...mock,getLanguage:()=>appLanguage,Platform:{isIosApp:false,isSafari},ItemView,PluginSettingTab:class{},Setting:class{}});
    window.module={exports:{}};
    HTMLElement.prototype.empty=function(){this.replaceChildren()};
    HTMLElement.prototype.addClass=function(s){this.classList.add(s)};HTMLElement.prototype.removeClass=function(s){this.classList.remove(s)};
- },engine===webkit);
+ },{isSafari:engine===webkit,appLanguage});
  await p.addScriptTag({content:pluginCode});
  const start=async()=>{
  const commands=await p.evaluate(async()=>{
    host.vault.getName=()=>'Quaderno <Nord>';
    document.body.classList.add('theme-dark');
    const plug=new module.exports.default(),commands={},views={},leaves=[];
-   Object.assign(plug,host.plugin,{app:host.app,registerView:(type,f)=>views[type]=f,addCommand:c=>commands[c.id]=c,addRibbonIcon(){},addSettingTab(){}});
+   Object.assign(plug,host.plugin,{app:host.app,registerView:(type,f)=>views[type]=f,addCommand:c=>commands[c.id]=c,addRibbonIcon(){},addSettingTab(tab){window.settingsTab=tab}});
    Object.assign(host.app.workspace,{getLeavesOfType:t=>leaves.filter(l=>l.type===t),getLeaf:()=>({app:host.app,async setViewState({type}){this.type=type;this.view=views[type](this);leaves.push(this);await this.view.onOpen()}}),revealLeaf:async()=>{}});
    await plug.onload();window.plug=plug;window.commands=commands;return Object.keys(commands);
  });
  assert(commands.includes('open')&&commands.includes('clusters'),'Serve un comando Cluster separato');
+ assert.deepEqual(await p.evaluate(()=>[commands.clusters.name,commands.open.name,settingsTab.getSettingDefinitions()[0].name]),it?['Apri Cluster','Apri universo','Personalizza l’universo']:['Open Cluster','Open universe','Customize your universe']);
  await p.evaluate(()=>commands.clusters.callback());
  };
  await start();
  const frame=p.frameLocator('iframe');await frame.locator('#info strong').first().waitFor({state:'attached',timeout:8000});
  assert.deepEqual(await frame.locator('#info strong').allTextContents(),['1','3','1']);
  assert.equal(await frame.locator('.demo').count(),0);
+ assert.equal(await frame.locator('html').getAttribute('lang'),expected);
+ assert.equal(await frame.locator('#find').getAttribute('placeholder'),it?'Cerca note e cartelle':'Search notes and folders');
+ assert.equal(await frame.locator('#tune').getAttribute('aria-label'),it?'Impostazioni':'Settings');
+ assert.equal(await frame.locator('#opt-rocketSpeed').getAttribute('aria-label'),it?'Velocità Rocket':'Rocket speed');
+ assert.equal(await frame.locator('#prefs .themes button').first().getAttribute('title'),it?'Orizzonte':'Horizon');
+ assert.equal(await frame.locator('#info span').last().textContent(),'1 link');
+ console.log('Language',appLanguage,'→',expected,engine.name());
  assert(await p.evaluate(()=>factories.html>2 && factories.svg>2),'Use the native HTML and SVG helpers');
  assert(await frame.locator('#quality button').first().evaluate(n=>n instanceof n.ownerDocument.defaultView.HTMLButtonElement));
  assert.equal(await frame.locator('script').count(),0);
@@ -75,9 +85,9 @@ try{
  assert.equal(await frame.locator('article img').count(),0);
  assert.equal(await p.evaluate(()=>host.reads()),1);
  assert.equal(await frame.locator('#reader .row.note').count(),1);
- await p.screenshot({path:'prove3/simulated-host.png'});
+ await p.screenshot({path:'prove3/simulated-host-'+expected+'.png'});
  await p.evaluate(()=>{const f=host.store.get('Ricerca/Uno.md');f.text='Modificato';f.stat.mtime++;host.vault.trigger('modify',f)});
- await frame.getByText('Aggiorna mappa',{exact:true}).click({timeout:5500});
+ await frame.getByText(it?'Aggiorna mappa':'Refresh map',{exact:true}).click({timeout:5500});
  await frame.locator('article').getByText('Modificato').waitFor({timeout:5000});
  assert.equal(await frame.locator('#return-delay').inputValue(),'15');
  await p.evaluate(()=>plug.onunload());
@@ -96,5 +106,7 @@ try{
  console.log('Host simulato · 6 cartelle, 180 note, 45 collegamenti. Nessuna lettura del corpo alla partenza.');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  console.log('Bundle plugin · host simulato OK · Orbite e Cluster, 3 note, 1 allegato escluso, 1 link, lettura su selezione, testo inerte, aggiornamento, rilascio, zero scritture e richieste HTTP');
+ await p.close();
+ }
 }finally{await b.close()}
 }

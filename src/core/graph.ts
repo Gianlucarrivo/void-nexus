@@ -1,3 +1,4 @@
+import {tr} from '../i18n';
 import type { BodyClass, CelestialNode, Filters, FolderRecord, GraphModel, GraphOptions, NoteRecord, RootRing, Thresholds, VaultSnapshot, Vec3 } from '../types';
 
 const TAU = Math.PI * 2;
@@ -25,12 +26,12 @@ const unitHash = (s:string):number => stableHash(s)/4294967296;
 
 function cleanPath(path: string): string {
   const clean=path.replace(/\\/g,'/').replace(/^\/+|\/+$/g,'').replace(/\/+/g,'/');
-  if(clean.split('/').some(part=>part==='.'||part==='..')) throw new Error('Percorso del vault non valido: '+path);
+  if(clean.split('/').some(part=>part==='.'||part==='..')) throw new Error(tr('Percorso del vault non valido: ')+path);
   return clean;
 }
 function validThresholds(t: Thresholds): Thresholds {
   const planet=Math.floor(t.planet), sun=Math.floor(t.sun);
-  if(!Number.isFinite(planet)||!Number.isFinite(sun)||planet<0||sun<=planet) throw new Error('Soglie non valide: la soglia maggiore deve superare quella intermedia.');
+  if(!Number.isFinite(planet)||!Number.isFinite(sun)||planet<0||sun<=planet) throw new Error(tr('Soglie non valide: la soglia maggiore deve superare quella intermedia.'));
   return {...t,planet,sun};
 }
 
@@ -63,19 +64,19 @@ export function normalizeSnapshot(input: VaultSnapshot | NoteRecord[]): VaultSna
   for(const entry of supplied.folders??[]){
     const path=cleanPath(entry.path); if(!path)continue;
     const atPath=folderByPath.get(path);
-    if(atPath&&atPath.id!==entry.id) throw new Error('Identità ambigua per la cartella: '+path);
+    if(atPath&&atPath.id!==entry.id) throw new Error(tr('Identità ambigua per la cartella: ')+path);
     const atId=identityPaths.get(entry.id);
-    if(atId!==undefined&&atId!==path) throw new Error('Identità duplicata per due cartelle: '+entry.id);
+    if(atId!==undefined&&atId!==path) throw new Error(tr('Identità duplicata per due cartelle: ')+entry.id);
     identityPaths.set(entry.id,path);
     folderByPath.set(path,{...entry,path,name:path.slice(path.lastIndexOf('/')+1),parentId:null});
   }
   const noteByPath=new Map<string,NoteRecord>();
   for(const source of supplied.notes){
     const path=cleanPath(source.path);
-    if(!path)throw new Error('Un file deve avere un percorso nel vault.');
+    if(!path)throw new Error(tr('Un file deve avere un percorso nel vault.'));
     if(noteByPath.has(path))continue;
     const atId=identityPaths.get(source.id);
-    if(atId!==undefined)throw new Error('Identità duplicata per due entità: '+source.id);
+    if(atId!==undefined)throw new Error(tr('Identità duplicata per due entità: ')+source.id);
     identityPaths.set(source.id,path);
     noteByPath.set(path,{...source,path,bytes:finiteBytes(source.bytes),areas:[...source.areas],tags:[...source.tags],aliases:[...source.aliases],links:[...new Set(source.links)],parents:[...new Set(source.parents)],unresolved:[...source.unresolved]});
   }
@@ -86,7 +87,7 @@ export function normalizeSnapshot(input: VaultSnapshot | NoteRecord[]): VaultSna
       if(folderByPath.has(prefix))continue;
       let id='folder:'+prefix;
       if(identityPaths.has(id))id='folder-path:'+prefix;
-      if(identityPaths.has(id))throw new Error('Identità cartella inferita ambigua: '+prefix);
+      if(identityPaths.has(id))throw new Error(tr('Identità cartella inferita ambigua: ')+prefix);
       identityPaths.set(id,prefix);folderByPath.set(prefix,{id,path:prefix,name:segment,parentId:null});
     }
   };
@@ -116,19 +117,19 @@ export function buildGraph(input: VaultSnapshot | NoteRecord[], options:GraphOpt
     const root=rootFor(f.path)!;
     const depth=depthOf(f.path);
     const node:CelestialNode={
-      id:f.id,path:f.path,title:f.name,bytes:0,mtime:0,area:root.name,areas:[root.name],type:'Cartella',tags:[],aliases:[],summary:'Cartella del vault',links:[],parents:[],unresolved:[],isAttachment:false,extension:'',
+      id:f.id,path:f.path,title:f.name,bytes:0,mtime:0,area:root.name,areas:[root.name],type:tr('Cartella'),tags:[],aliases:[],summary:tr('Cartella del vault'),links:[],parents:[],unresolved:[],isAttachment:false,extension:'',
       kind:'folder',parentFolderId:f.parentId,ringId:root.id,bodyClass:'sun',radius:1.05*bodyScale*localScale(depth),envelope:1.05*bodyScale*localScale(depth),depth,directNotes:0,totalNotes:0,folderCount:0,
-      orbit:orbit(depth<=1?null:f.parentId,'Contenimento fisico: '+(f.parentId?foldersById.get(f.parentId)!.path:'cartella principale del vault')),
+      orbit:orbit(depth<=1?null:f.parentId,tr('Contenimento fisico: ')+(f.parentId?foldersById.get(f.parentId)!.path:tr('cartella principale del vault'))),
     };
     byId.set(node.id,node);addChild(f.parentId,node.id);
   }
   const hasRootNotes=snapshot.notes.some(n=>!n.parentFolderId);
   if(hasRootNotes){
-    if(byId.has(ROOT_ID)||snapshot.notes.some(n=>n.id===ROOT_ID))throw new Error('Identità riservata al gruppo virtuale Radice.');
+    if(byId.has(ROOT_ID)||snapshot.notes.some(n=>n.id===ROOT_ID))throw new Error(tr('Identità riservata al gruppo virtuale Radice.'));
     byId.set(ROOT_ID,{
-      id:ROOT_ID,path:'',title:'Radice',bytes:0,mtime:0,area:'Radice',areas:[],type:'Radice',tags:[],aliases:[],summary:'File direttamente nella radice; questo gruppo è virtuale.',links:[],parents:[],unresolved:[],isAttachment:false,extension:'',
+      id:ROOT_ID,path:'',title:tr('Radice'),bytes:0,mtime:0,area:tr('Radice'),areas:[],type:tr('Radice'),tags:[],aliases:[],summary:tr('File direttamente nella radice; questo gruppo è virtuale.'),links:[],parents:[],unresolved:[],isAttachment:false,extension:'',
       kind:'root',parentFolderId:null,ringId:null,bodyClass:'sun',radius:.8*bodyScale,envelope:1,depth:0,directNotes:0,totalNotes:0,folderCount:0,
-      orbit:{...orbit(null,'Gruppo virtuale dei file nella radice; non è una cartella.'),radius:16*spacing,phase:2.1,speed:TAU/1100},
+      orbit:{...orbit(null,tr('Gruppo virtuale dei file nella radice; non è una cartella.')),radius:16*spacing,phase:2.1,speed:TAU/1100},
     });
   }
   for(const n of snapshot.notes){
@@ -140,7 +141,7 @@ export function buildGraph(input: VaultSnapshot | NoteRecord[], options:GraphOpt
     const node:CelestialNode={
       ...n,kind:n.isAttachment?'attachment':'note',parentFolderId:n.parentFolderId??null,ringId:parent.ringId,area:parent.area,
       bodyClass,radius,envelope:radius,depth:parent.depth+1,directNotes:0,totalNotes:n.isAttachment?0:1,folderCount:0,
-      orbit:orbit(parentId,n.parentFolderId?'Pagina contenuta in '+parent.path:'File nella radice del vault'),
+      orbit:orbit(parentId,n.parentFolderId?tr('Pagina contenuta in ')+parent.path:tr('File nella radice del vault')),
     };
     byId.set(node.id,node);addChild(parentId,node.id);
     if(!n.isAttachment)parent.directNotes++;
@@ -156,7 +157,7 @@ export function buildGraph(input: VaultSnapshot | NoteRecord[], options:GraphOpt
     }
     node.radius=(node.kind==='root'?.8:node.depth===0?1.15:1.0)*bodyScale*localScale(node.depth);
     node.envelope=node.radius;
-    node.summary=node.kind==='root'?'File nella radice, senza cartella aggiunta al vault.':node.directNotes+' pagine dirette · '+node.totalNotes+' pagine totali · '+node.folderCount+' sottocartelle';
+    node.summary=node.kind==='root'?tr('File nella radice, senza cartella aggiunta al vault.'):node.directNotes+tr(' pagine dirette · ')+node.totalNotes+tr(' pagine totali · ')+node.folderCount+tr(' sottocartelle');
   }
 
   const rootFolders=snapshot.folders.filter(f=>!f.parentId);
@@ -286,7 +287,7 @@ export function positionsAt(graph:GraphModel,timeSeconds:number):Map<string,Vec3
     if(result.has(node.id))continue;
     const stack:CelestialNode[]=[],seen=new Set<string>();let current:CelestialNode|undefined=node;
     while(current&&!result.has(current.id)){
-      if(seen.has(current.id))throw new Error('Ciclo nella geometria orbitale.');
+      if(seen.has(current.id))throw new Error(tr('Ciclo nella geometria orbitale.'));
       seen.add(current.id);stack.push(current);current=current.orbit.parentId?graph.byId.get(current.orbit.parentId):undefined;
     }
     while(stack.length){

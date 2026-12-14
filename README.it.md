@@ -1,10 +1,14 @@
 # VOID Nexus
 
-Esplora le cartelle di un vault Obsidian come gruppi di stelle. Ogni stella rappresenta una nota Markdown e la sua dimensione dipende dalla lunghezza della pagina. I collegamenti risolti tra le note diventano linee e scie luminose. L’interfaccia è in italiano.
+Esplora le cartelle di un vault Obsidian come gruppi di stelle. Ogni stella rappresenta una nota Markdown e la sua dimensione dipende dalla lunghezza della pagina. I collegamenti risolti tra le note diventano linee e scie luminose.
 
 [Guarda il tour di 28 secondi](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)
 
 ![Dalla cartella Fotografia a una nota collegata di Astronomia](./images/void-nexus-tour.webp)
+
+## Lingua
+
+VOID Nexus segue la lingua scelta in **Obsidian → Impostazioni → Generale**. Con Obsidian in italiano, entrambe le viste e i comandi restano in italiano. Per tutte le altre lingue si usa l’inglese. I testi delle note, i titoli, i nomi delle cartelle e i metadati restano nella lingua originale.
 
 ## Inizia da Cluster
 

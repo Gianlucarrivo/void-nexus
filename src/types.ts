@@ -5,7 +5,7 @@ export type Quality = 'auto' | 'high' | 'balanced' | 'economy';
 export type Vec3 = [number, number, number];
 export interface NoteRecord {
   id: string; path: string; title: string; bytes: number; mtime: number;
-  area: string; areas: string[]; type: string; tags: string[]; aliases: string[];
+  area: string; areas: string[]; type: string; typeLabel?: string; tags: string[]; aliases: string[];
   summary: string; status?: string; links: string[]; parents: string[];
   unresolved: string[]; isAttachment: boolean; extension: string;
   parentFolderId?: string | null;

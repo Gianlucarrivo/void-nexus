@@ -1,9 +1,9 @@
 {
   "id": "void-nexus",
   "name": "VOID Nexus",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "minAppVersion": "1.8.0",
-  "description": "Esplora cartelle, note e collegamenti del vault con le viste tridimensionali Orbite e Cluster.",
+  "description": "Explore folders as 3D star clusters, follow links between notes, and read pages directly on the map.",
   "author": "Gianluca Arrivo",
   "isDesktopOnly": false
 }
