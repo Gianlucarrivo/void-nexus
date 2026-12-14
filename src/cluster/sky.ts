@@ -61,8 +61,11 @@ export function firmament(theme:number,tone:number,brightness:number,clouds:numb
  // Shift the visibility threshold of the faint, broad outskirts first.
  const coverage=Float32Array.from({length:256},(_,value)=>{
    if(!amount||!value)return 0;
-   return amount<1?Math.max(0,1-(1-amount)*20/value)*amount**.55
-     :1+(amount-1)*(.44+2.35/(1+value*.13));
+   // Reveal more mid-tone filaments in Graphite without lifting the black
+   // floor or clipping the bright ridges. Reuse the cached sky field.
+   const gain=graphite?1+1.85*clamp((value-3)/10)/(1+value*.028):1;
+   return gain*(amount<1?Math.max(0,1-(1-amount)*20/value)*amount**.55
+     :1+(amount-1)*(.44+2.35/(1+value*.13)));
  });
  for(let i=0;i<fields.length;i+=4){
    const R=fields[i],G=fields[i+1],B=fields[i+2],base=fields[i+3];

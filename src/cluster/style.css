@@ -17,7 +17,7 @@ button,input{color:inherit;border:0;background:transparent;font:inherit;min-widt
 button{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:32px;min-width:32px;transition:color .18s,background .18s}
 button:hover,button[aria-pressed=true]:not(#edges){color:var(--horizon);background:var(--hover)}
 button:focus-visible,input:focus-visible{outline:1px solid var(--horizon);outline-offset:1px}
-svg{width:17px;height:17px;flex-shrink:0}header,#info,#path{position:fixed;display:flex;align-items:center}
+svg{width:17px;height:17px;flex-shrink:0}header,#info{position:fixed;display:flex;align-items:center}
 header{left:18px;right:18px;top:14px;justify-content:center;pointer-events:none}
 header>*{pointer-events:auto}
 #tune{position:absolute;right:0;color:var(--starlight)}
@@ -44,10 +44,6 @@ canvas:focus-visible + #vault-name{text-decoration:underline;text-underline-offs
 #info{left:28px;bottom:26px;gap:16px;align-items:baseline;color:var(--dust);font-size:11px;text-shadow:0 1px 4px #000}
 #info strong{font:500 12px var(--mono);color:var(--starlight);margin-right:4px}
 #edges[aria-pressed=false]{color:var(--dust)}#edges[aria-pressed=true],#zen svg{color:var(--horizon)}
-#path{top:64px;left:27px;gap:4px;max-width:calc(100vw - 42px);overflow:auto;scrollbar-width:none;font-size:12px;color:var(--dust)}
-#path:not(:empty){padding:0 6px}
-#path button{padding:0 4px;flex:none}#path button:last-child{color:var(--horizon)}
-#path svg{width:12px}
 #reader,#dialog{display:flex;flex-direction:column;min-height:0}
 #reader{position:fixed;right:18px;top:68px;bottom:18px;width:calc(var(--pane) - 16px)}
 body.reading #info{display:none}
@@ -87,8 +83,6 @@ article h3{margin:18px 0 6px;font-size:15px;font-weight:600}article p{margin:0 0
  header{top:max(10px,env(safe-area-inset-top));left:12px;right:12px;gap:5px}
  #info span:last-child{display:none}
  #info{bottom:auto;left:17px;top:55px;gap:13px}#info strong{font-size:11px}
- #path{top:53px;left:12px;max-width:calc(100vw - 24px);background:var(--glass)}
- #path:not(:empty)+#info{display:none}
  .tag{padding:4px}.tag strong{font-size:12px;max-width:119px}.tag span{font-size:9px}
  .columns{grid-template-columns:1fr;gap:15px}.summary b{font-size:21px}.summary span{font-size:11px}
  #dialog .scroll{padding:12px}.search{margin:12px 12px 0}.search input{font-size:16px}
@@ -138,7 +132,7 @@ article h3{margin:18px 0 6px;font-size:15px;font-weight:600}article p{margin:0 0
 .flight-hint{display:block;color:var(--dust);font-size:11px;line-height:1.4;margin-top:6px}
 #tune[aria-expanded=true]{color:var(--horizon)}
 .columns .bar div{background:var(--horizon)}
-@media(min-width:760px){.west-panel #reader{right:auto;left:18px}.west-panel #path{left:calc(var(--pane) + 12px);max-width:calc(100% - var(--pane) - 36px)}}
+@media(min-width:760px){.west-panel #reader{right:auto;left:18px}}
 @media(max-width:759px){#prefs{right:12px;top:60px;bottom:72px}#prefs label{margin-top:5px}#prefs input{min-height:25px}}
 .tag.picked.folder strong,.tag.picked.root strong{color:var(--horizon)}
 #prefs input[type=range]{appearance:none;background:transparent;cursor:pointer}
@@ -191,8 +185,15 @@ header{z-index:4}
 /* Keep the canvas clear. The totals live in Riepilogo. */
 #info{display:none}
 body.empty #info{display:flex;background:var(--surface);padding:5px 8px;text-shadow:none}
-#reader .heading{gap:5px}
-#reader .heading>svg{margin-right:4px}
+#reader .heading{gap:5px;padding:7px 8px;flex-shrink:0}
+#reader .heading>button{flex:none;color:var(--dust)}
+#reader .heading>button:hover{color:var(--starlight)}
+.reader-titles{flex:1;min-width:0}
+#path{display:flex;align-items:center;gap:3px;overflow-x:auto;scrollbar-width:none;overscroll-behavior:contain;color:var(--dust);font-size:11px}
+#path button{flex:none;min-width:0;min-height:22px;white-space:nowrap;line-height:1.3}
+#path button:focus-visible{outline-offset:-1px}
+#path svg{width:11px;height:11px;opacity:.72}
+body.expanded #reader #path,body.expanded #reader .heading>button:first-child{display:none}
 #reader .heading b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #reader .scroll{flex:1;overflow-anchor:none}
 #reader .scroll:focus-visible{outline:1px solid var(--horizon);outline-offset:-1px}
@@ -231,9 +232,6 @@ body.flying canvas{cursor:none}
 .actions svg,.camera svg{width:15px;height:15px}
 #prefs .actions button[aria-pressed=true],#quality [aria-pressed=true]{color:var(--horizon);background:color-mix(in srgb,var(--horizon) 8%,transparent);border-color:color-mix(in srgb,var(--horizon) 53%,transparent)}
 #prefs .actions button:hover,#quality button:hover,.camera button:hover{color:var(--horizon)}
-#path button:first-child svg{width:16px}
-#path:not(:empty){max-width:calc(100% - var(--pane) - 36px)}
-@media(max-width:759px){#path:not(:empty){max-width:calc(100vw - 24px)}}
 @media(pointer:coarse){.actions button,.camera button,#mode button,#quality button{min-height:40px}}
 
 /* Insets belong to the viewport in standalone mode and to the outer host in Obsidian. */
@@ -244,8 +242,7 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
 #tune::after{content:"";position:absolute;inset:-14px calc(-1 * var(--edge)) -5px -5px}
 #prefs .return-view select{color:inherit;background:var(--eclipse);border:1px solid var(--orbit);padding:4px 6px;font:inherit;min-height:30px}
 #prefs .return-view{gap:6px;margin:10px 0}
-#path,body.empty #info{margin-top:var(--safe-top)}
-#path{margin-left:var(--safe-left)}
+body.empty #info{margin-top:var(--safe-top)}
 #prefs{right:calc(18px + var(--safe-right));top:calc(64px + var(--safe-top));bottom:calc(18px + var(--safe-bottom))}
 @media(pointer:coarse){
  #tune{height:44px;width:44px}
@@ -266,24 +263,26 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
 /* On a phone the folder title doubles as the list control. */
 #folder-toggle{display:none}
 @media(max-width:759px),(pointer:coarse) and (max-width:1024px){
- #path:not(:empty){top:53px;left:12px;max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 24px)}
  body:not(.expanded) #reader{
   inset:auto calc(9px + var(--safe-right)) max(10px,var(--safe-bottom)) calc(9px + var(--safe-left));
   width:auto;height:min(41dvh,320px,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 188px))
  }
- #reader.folder-sheet .heading{padding:2px 6px 2px 14px;min-height:48px}
+ #reader .heading,#reader.folder-sheet .heading{padding:4px 5px;gap:3px}
+ #reader .heading>button{min-width:40px;min-height:44px}
+ #path{font-size:12px;gap:4px}
+ #path button{min-height:28px}
+ #reader .reader-titles{padding-bottom:2px}
  #reader.folder-sheet .heading b{display:none}
  #reader.folder-sheet:not(.list-open) .heading{border-bottom:0}
  body:not(.expanded) #reader.folder-sheet:not(.list-open){height:auto}
  #reader.folder-sheet:not(.list-open) .scroll{display:none}
- #folder-toggle{display:flex;flex:1;min-width:0;min-height:44px;justify-content:flex-start;font-weight:550;font-size:15px}
+ #folder-toggle{display:flex;width:100%;min-width:0;min-height:34px;justify-content:flex-start;font-weight:550;font-size:15px}
  /* Wrap before measuring labels and sheet bounds, including unbroken filenames. */
  .tag{width:max-content;max-width:min(48vw,205px)}
  .tag strong,.tag.note strong,.tag.note strong span,#matches .row span,.columns .row>span{
   display:block;max-width:none;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip
  }
  .tag.note strong span{display:inline}
- #path button{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 54px);white-space:normal;overflow-wrap:anywhere;line-height:1.3}
  #reader .heading{flex-shrink:0}
  #folder-toggle span,#reader:not(.folder-sheet) .heading b{
   display:block;min-width:0;max-height:min(18dvh,140px);overflow:auto;
@@ -292,10 +291,10 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
  #folder-toggle span{padding-block:3px}
  #folder-toggle svg{order:1;margin-left:auto;transform:rotate(180deg);color:var(--dust)}
  #folder-toggle[aria-expanded=true] svg{transform:none}
- #reader.folder-sheet .heading button:last-child{min-width:44px;min-height:44px}
+ #reader.folder-sheet .heading>button:last-child{min-width:44px;min-height:44px}
 }
 /* Frost only the visible floating surfaces, with a separate pill for the input. */
-#reader,#prefs,#dialog,.entry,.searching .suggestions,#path:not(:empty),#tune,body.empty #info{
+#reader,#prefs,#dialog,.entry,.searching .suggestions,#tune,body.empty #info{
  background:linear-gradient(145deg,var(--sheen),transparent 65%),var(--glass);
  border:1px solid var(--orbit);
  box-shadow:inset 0 1px 0 var(--sheen),0 6px 22px var(--elevation);
@@ -321,12 +320,12 @@ button:not(.tag),select,#tip,article pre{border-radius:7px}
 }
 @media(prefers-reduced-transparency:reduce){
  :root,:root[data-mode=light]{--glass:var(--eclipse);--paper:var(--eclipse)}
- body.expanded #reader,body :is(#reader,#prefs,#dialog,.entry,.suggestions,#path,#tune,#info){-webkit-backdrop-filter:none;backdrop-filter:none}
+ body.expanded #reader,body :is(#reader,#prefs,#dialog,.entry,.suggestions,#tune,#info){-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 
 }
 [hidden],body.zen>:not(canvas){display:none}
-body.expanded>:is(header,#labels,#vault-name,#info,#path,#tip){display:none}
+body.expanded>:is(header,#labels,#vault-name,#info,#tip){display:none}
 body.flying>:not(canvas){display:none}
 
 /* Folder visibility */

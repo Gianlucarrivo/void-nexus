@@ -61,6 +61,7 @@ const english = {
   "pagina visibile": "visible page",
   "pagine visibili": "visible pages",
   "Indietro": "Back",
+  "Percorso della cartella": "Folder path",
   "Riprendi orbite": "Resume orbits",
   "Metti in pausa le orbite": "Pause orbits",
   "Modalità Zen (Z) · Esci con Esc o un tocco": "Zen mode (Z) · Press Esc or tap to exit",

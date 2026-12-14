@@ -1,7 +1,7 @@
 {
   "id": "void-nexus",
   "name": "VOID Nexus",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "minAppVersion": "1.8.0",
   "description": "Explore folders as 3D star clusters, follow links between notes, and read pages directly on the map.",
   "author": "Gianluca Arrivo",

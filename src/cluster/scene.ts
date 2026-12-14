@@ -52,14 +52,19 @@ const names=new Map<string,HTMLButtonElement>();
 let act:(id:string)=>void=()=>{},home:()=>void=()=>{},toggle:()=>void=()=>{},summary:()=>void=()=>{};
 const compact=matchMedia('(max-width:759px), (pointer:coarse) and (max-width:1024px)');
 const reader=window.document.getElementById('reader')!;
-const path=window.document.getElementById('path')!;
-let topEdge=0,bottomEdge=0,sideInset=0;
+const toolbar=window.document.querySelector('header')!;
+let topEdge=0,bottomEdge=0,leftEdge=0,rightEdge=0;
 function measurePanel(){
- if(!mobile||!panel||zen)return;
- // Read only on layout changes. offsetTop ignores the reader's entrance animation.
- topEdge=path.offsetTop+path.offsetHeight;
- bottomEdge=reader.offsetTop;
- sideInset=Math.max(reader.offsetLeft,W-reader.offsetLeft-reader.offsetWidth,0);
+ // Measure the actual unoccluded rectangle, including the safe insets.
+ // Offsets ignore the panel entrance animation. No per-frame reads.
+ leftEdge=topEdge=0;rightEdge=W;bottomEdge=H;
+ if(!panel||zen||reader.hidden)return;
+ topEdge=toolbar.offsetTop+toolbar.offsetHeight;
+ if(mobile){
+   leftEdge=reader.offsetLeft;rightEdge=leftEdge+reader.offsetWidth;
+   bottomEdge=reader.offsetTop;
+ }else if(leftPanel)leftEdge=reader.offsetLeft+reader.offsetWidth;
+ else rightEdge=reader.offsetLeft;
 }
 function resize(){
  W=innerWidth;H=innerHeight;mobile=compact.matches;dpr=Math.min(devicePixelRatio||1,quality().resolution);
@@ -112,7 +117,7 @@ function flightPose(f:Flight,dt:number){
  tilt=f.tilt*(1-blend)+path.tilt*blend;
  return {...path,blend};
 }
-let panX=0,panY=0,anchorX=0,anchorY=0,leftPanel=false;
+let panX=0,panY=0,preferLeft=false,leftPanel=false;
 let extent=1;
 function mean(bucket:typeof points,raw=false){
  let x=0,y=0;
@@ -125,7 +130,7 @@ function marker(id:string){
  return {x:W*.5,y:H*.5}
 }
 function orient(){
- leftPanel=panel&&!mobile&&anchorX>.5;
+ leftPanel=panel&&!mobile&&preferLeft;
  window.document.body.classList.toggle('west-panel',leftPanel);
  measurePanel();
 }
@@ -253,7 +258,7 @@ function trails(cx:number,centerY:number,R:number,opacity:number){
 // Apply only the remaining fraction of a smoothstep so the destination can
 // follow the orbit. A second tap starts from the actual displayed pose.
 const travelDuration=.5;
-let travel=travelDuration,lensTarget=0,anchored=false;
+let travel=travelDuration,lensTarget=0;
 function remaining(t:number){
  const u=t/travelDuration;
  return (1-u)*(1-u)*(1+2*u);
@@ -290,22 +295,22 @@ function update(dt:number){
  const pin=focus&&candidates.length>0;
  const magnification=pin?o.scale*.01*(selected?1.25:1+Math.min(.9,get(focus).depth*.44)):1;
  let scale=pin?Math.max(zoomBase,magnification):1;
- const framed=mobile&&pin;
- const sheet=framed&&panel&&!zen&&!reading;
- const raised=sheet&&(selected||reader.classList.contains('list-open'));
- const px=framed?W*.5:pin?anchorX*W:W*.5;
- const py=raised?(topEdge+bottomEdge)*.5:framed?H*.5:pin?anchorY*H:H*.5;
- if(framed&&!selected){
-   // Fit the projected points around their true centre. Keep manual pinch independent.
-   const halfWidth=Math.max(1,W*.5-(sheet?sideInset:0)-12);
-   const above=Math.max(1,py-(sheet?topEdge:0)-14);
-   const below=Math.max(1,(sheet?bottomEdge:H)-py-14);
-   let ratio=0;
+ const framed=pin&&panel&&!zen&&!reading;
+ const px=framed?(leftEdge+rightEdge)*.5:W*.5;
+ const py=framed?(topEdge+bottomEdge)*.5:H*.5;
+ if(pin&&!selected){
+   // Fit every projected descendant, including asymmetric groups, before
+   // applying the user's wheel or pinch. Leave room for the star and hit area.
+   const margin=mobile?16:26;
+   const halfWidth=Math.max(1,(framed?(rightEdge-leftEdge):W)*.5-margin);
+   const halfHeight=Math.max(1,(framed?(bottomEdge-topEdge):H)*.5-margin);
+   let dx=0,dy=0;
    for(const p of candidates){
-    const dy=p.ny-target.y;
-    ratio=Math.max(ratio,Math.abs(p.nx-target.x)/halfWidth,dy/(dy<0?-above:below));
+     dx=Math.max(dx,Math.abs(p.nx-target.x));
+     dy=Math.max(dy,Math.abs(p.ny-target.y));
    }
-   if(ratio>0)scale=Math.min(scale,1/ratio);
+   if(dx>0)scale=Math.min(scale,halfWidth/dx);
+   if(dy>0)scale=Math.min(scale,halfHeight/dy);
  }
  const nextZoom=goal*scale;
  const startZoom=zoom;
@@ -329,7 +334,7 @@ function update(dt:number){
  }else if(pin){
   const wasX=holeX+target.x*startZoom,wasY=holeY+target.y*startZoom;
   holeX=glide(wasX,px+panX)-target.x*zoom;holeY=glide(wasY,py+panY)-target.y*zoom;
-  if((!selected&&!framed&&(!moving||anchored))||(!moving&&Math.hypot(wasX-px-panX,wasY-py-panY)<.1)||reduced.matches){holeX=tx;holeY=ty}
+  if(travel===travelDuration){holeX=tx;holeY=ty}
  }else{holeX=glide(holeX,tx);holeY=glide(holeY,ty)}
  centerX=holeX;centerY=holeY;blackR=R*zoom;hitCore=[holeX,holeY,blackR];
  for(const p of points){
@@ -347,6 +352,7 @@ const orbits=halo.map(p=>{
    bx:-p.r*sa*si,by:p.r*ca*si,bz:p.r*Math.cos(p.inc),
    brightness:(.28+.65*p.lum)*(1-p.r*.082),size:.42+1.06*p.s};
 });
+function backgroundGain(){return 1-.91*progress}
 function cosmos(g:CanvasRenderingContext2D){
  const bw=Math.max(W*1.12,H*1.76),bh=bw/1.62;
  const offX=holeX-W/2,offY=holeY-H/2;
@@ -370,6 +376,9 @@ function cosmos(g:CanvasRenderingContext2D){
  }
  const N=Math.min(distant.length,Math.round((mobile?700:2480)*o.stars/100*quality().particles));
  const cached=gpuOn&&!mobile&&N>950&&canvas.width*canvas.height<5600000;
+ // Keep the cached starfield at full strength and fade it once on composition.
+ const starGain=backgroundGain();
+ const distantGain=cached?1:starGain;
  const shiftX=(farYaw-yaw)*32,shiftY=(farTilt-tilt)*24;
  const refresh=!cached||effectsTime-farTime>.09||Math.abs(shiftX)>12||Math.abs(shiftY)>12||
    Math.abs(farX-offX)+Math.abs(farY-offY)>3;
@@ -386,11 +395,11 @@ function cosmos(g:CanvasRenderingContext2D){
     const p=distant[i],k=.035+.15*p.z;
     const x=((p.u*(W+40)+offX*k-yaw*32+p.z*8)%(W+40)+W+40)%(W+40)-20;
     const y=((p.v*(H+40)+offY*k-tilt*24)%(H+40)+H+40)%(H+40)-20;
-    star(x,y,o.brightness*.01*(.22+.56*p.s)*(.84+.16*Math.cos(p.a+effectsTime*.83)),.51+1.23*p.s,p.z<.15,ctx,20);
+    star(x,y,distantGain*o.brightness*.01*(.22+.56*p.s)*(.84+.16*Math.cos(p.a+effectsTime*.83)),.51+1.23*p.s,p.z<.15,ctx,20);
   }
  }
  if(cached){
-  g.globalAlpha=1;warmPaint=false;
+  g.globalAlpha=starGain;warmPaint=false;
   g.drawImage(farLayer,(refresh?0:shiftX)-20,(refresh?0:shiftY)-20,farLayer.width/dpr,farLayer.height/dpr);
  }
  const size=extent*.14*zoom;
@@ -402,7 +411,7 @@ function cosmos(g:CanvasRenderingContext2D){
    const px=u*p.ax+v*p.bx,py=u*p.ay+v*p.by,pz=v*p.bz;
    const x=px*cy-pz*sy,zz=px*sy+pz*cy,y=py*ct-zz*st;
    const k=1/(1-(zz*ct+py*st)*.043);
-   star(holeX+x*size*k,holeY+y*size*k,p.brightness*(.87+.13*Math.cos(p.phase+effectsTime)),p.size*k*scale,p.lum>.4,g);
+   star(holeX+x*size*k,holeY+y*size*k,starGain*p.brightness*(.87+.13*Math.cos(p.phase+effectsTime)),p.size*k*scale,p.lum>.4,g);
  }
 }
 function draw(){
@@ -413,7 +422,7 @@ function draw(){
     Math.abs(progress-skyProgress)>.015||previewChanging){
   skyTime=effectsTime;skyX=centerX;skyY=centerY;skyZoom=zoom;skyYaw=yaw;skyTilt=tilt;skyProgress=progress;
   skyContext.globalAlpha=1;cosmos(skyContext);skyContext.globalAlpha=1;
-  dust(skyContext,hubs,centerX,centerY,zoom,effectsTime,sparse,progress,focus);
+  dust(skyContext,hubs,centerX,centerY,zoom,effectsTime,sparse,backgroundGain());
  }
  g.drawImage(skyLayer,0,0,skyLayer.width/dpr,skyLayer.height/dpr);
  const pose=diskPose(o.theme,o.tilt,yaw+(holeX/W-.5)*.56,tilt+(holeY/H-.5)*.24,time*.034);
@@ -499,11 +508,9 @@ function placeNames(){
    e.style.opacity=String(opacity);
    let x=p?.x??0,y=p?.y??0;
    if(!p){const m=marker(id);x=m.x;y=m.y}
-   const sheet=mobile&&panel;
-   const startX=sheet?sideInset:leftPanel?Math.min(W*.35,342)+6:0;
-   const endX=sheet?W-sideInset:panel&&!leftPanel?W-Math.min(W*.35,342):W;
-   const startY=sheet?topEdge+6:panel?92:58;
-   const endY=sheet?bottomEdge-6:H-16;
+   const startX=leftEdge,endX=rightEdge;
+   const startY=panel?topEdge+6:58;
+   const endY=panel&&mobile?bottomEdge-6:H-16;
    if(x<startX-10||x>endX+10||y<startY-16||y>endY+10){e.hidden=true;continue}
    const [w,ht]=labelSizes.get(e)!;
    let dir=x-w-8<startX+margin?1:x+w+8>endX-margin?-1:x<centerX?-1:1;
@@ -649,7 +656,7 @@ export const scene={
  start(select:typeof act,reset:typeof home,zenToggle:typeof toggle,stats:typeof summary){
   if(location.search.includes('inspect=1'))Object.assign(window,{clusterProbe:()=>scene.inspect()});
   const observer=new ResizeObserver(layout);
-  observer.observe(path);observer.observe(reader);
+  observer.observe(toolbar);observer.observe(reader);
   act=select;home=reset;toggle=zenToggle;summary=stats;resize();window.addEventListener('resize',resize);labels();frame(performance.now());
  },
  set(id:string,withPanel:boolean){
@@ -658,10 +665,7 @@ export const scene={
   const page=id&&get(id).kind==='note';
   const deeper=id&&focus&&id!==focus&&get(id).depth>get(focus).depth&&!chosen;
   zoomBase=deeper?Math.min(zoom*1.16,4.6):(!focus&&id&&zoom>1.2?Math.min(zoom*1.33,5.4):1);
-  const visible=mark.x>6&&mark.x<W-6&&mark.y>58&&mark.y<H-58;
-  anchored=visible&&!page&&!mobile;
-  anchorX=page?(mobile?.5:.38):visible?mark.x/W:.5;
-  anchorY=page?(mobile?.31:.5):visible?mark.y/H:.42;
+  preferLeft=!!id&&!page&&mark.x>W*.5;
   chosen=id&&get(id).kind==='note'?id:'';focus=chosen?parent(get(id)):id;panel=withPanel;
   if(!id){restore.cancel();yaw=0;tilt=0}orient();labels();startTravel();
  },
@@ -674,7 +678,7 @@ export const scene={
  },
  inspect(){
   const m=focus?marker(focus):null;
-  return {branchLight:Object.fromEntries(branchLight),light:Object.fromEntries([...hubs].map(([id,h])=>[id,h.light])),quality:quality().name,dpr,radii:points.map(p=>[p.v.bytes,p.k]),tour:flight?.clock??null,flights:routes.flights,ids:points.map(p=>p.v.id),links:relations.map(e=>[e.source,e.target]),gpu:gpu(),zoom,time,focus,chosen,panX,panY,tilt,yaw,holeX,holeY,blackR,anchorX:anchorX*W,anchorY:anchorY*H,m,extent,
+  return {branchLight:Object.fromEntries(branchLight),light:Object.fromEntries([...hubs].map(([id,h])=>[id,h.light])),quality:quality().name,dpr,radii:points.map(p=>[p.v.bytes,p.k]),tour:flight?.clock??null,flights:routes.flights,ids:points.map(p=>p.v.id),links:relations.map(e=>[e.source,e.target]),gpu:gpu(),zoom,time,focus,chosen,panX,panY,tilt,yaw,holeX,holeY,blackR,anchorX:(leftEdge+rightEdge)*.5,anchorY:(topEdge+bottomEdge)*.5,m,extent,
    groups:groups.map(v=>({id:v.id,...marker(v.id)})),points:points.map(p=>[p.x,p.y,p.show,p.root])}
  },
  canFly(){return !!groups.length&&!still&&!reduced.matches&&!pointers.size},

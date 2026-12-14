@@ -9,16 +9,16 @@ const grain=Array.from({length:2800},()=>{
  return {a,d,h:rand()-.5,size:.24+rand()**3*.76,lum:.15+rand()*.45}
 });
 type Hub={x:number;y:number;r:number;a:number;light:number};
-export function dust(g:CanvasRenderingContext2D,hubs:Map<string,Hub>,cx:number,cy:number,zoom:number,t:number,sparse:number,progress:number,focus:string){
+export function dust(g:CanvasRenderingContext2D,hubs:Map<string,Hub>,cx:number,cy:number,zoom:number,t:number,sparse:number,gain:number){
  if(!hubs.size||!o.stars)return;
  const count=Math.ceil(Math.min(265,grain.length/hubs.size)*quality().dust);
  g.save();g.globalCompositeOperation='lighter';
  const scale=clamp(Math.sqrt(zoom),.8,1.58);
  let cursor=0;
- for(const [id,h] of hubs){
+ for(const h of hubs.values()){
   const x=cx+h.x*zoom,y=cy+h.y*zoom,r=h.r*zoom;
   if(r<1||x<-2*r||x>innerWidth+2*r||y<-2*r||y>innerHeight+2*r)continue;
-  const intensity=h.light*(.45+sparse*.55)*Math.sqrt(o.stars/100)*(focus&&focus!==id?1-.86*progress:1);
+  const intensity=h.light*(.45+sparse*.55)*Math.sqrt(o.stars/100)*gain;
   g.fillStyle=color().star;
   for(let i=0;i<count;i++){
     const p=grain[(cursor++)%grain.length],a=p.a+h.a+t*.032;

@@ -128,6 +128,8 @@ try{
 
  assert.equal(await p.evaluate(()=>host.reads()),1);
  assert.equal(await frame.locator('#reader .row.note').count(),1);
+ assert.equal(await frame.locator('body > #path').count(),0);
+ assert.deepEqual(await frame.locator('#reader .heading #path button').allTextContents(),['VOID Nexus','Ricerca']);
  await p.screenshot({path:'prove3/simulated-host-'+expected+'.png'});
  await frame.locator('article button').click();
  await frame.locator('article').getByText('Due',{exact:true}).waitFor();

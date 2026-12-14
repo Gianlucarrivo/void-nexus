@@ -25,7 +25,8 @@ window.document.querySelector('#matches')!.setAttribute('aria-label',tr('Risulta
 window.document.querySelector('#tune')!.setAttribute('aria-label',tr('Impostazioni'));
 window.document.querySelector('#reader')!.setAttribute('aria-label',tr('Lettura'));
 window.document.querySelector('#dialog')!.setAttribute('aria-label',tr('Esplora'));
-const path=by('path'),reader=by('reader'),dialog=by('dialog'),shade=by('shade');
+const path=el('nav'),reader=by('reader'),dialog=by('dialog'),shade=by('shade');
+path.id='path';path.setAttribute('aria-label',tr('Percorso della cartella'));
 const reading=pageReader(reader,by('veil'));
 let current='',zen=false,history:string[]=[],backButton:HTMLButtonElement,previous:HTMLElement|null=null;
 const button=(name:string,ic:string,fn:()=>void,txt='')=>{
@@ -53,11 +54,15 @@ function read(n:CelestialNode,updating=false){
  const view=el('div','','scroll');view.tabIndex=0;
  reader.classList.toggle('folder-sheet',n.kind!=='note');
  reader.classList.toggle('list-open',listOpen);
- reader.replaceChildren(heading(n.title,n.kind==='note'?'planet':'folder',home),view);
+ const head=el('div','','heading'),titles=el('div','','reader-titles'),title=el('b',n.title);
+ title.title=n.title;
+ const close=button(tr('Chiudi'),'close',home);
+ titles.append(path,title);head.append(backButton,titles,close);
+ reader.replaceChildren(head,view);
  if(n.kind==='note'){
   const expand=button(tr('Espandi pagina'),'expand',()=>{});
   reading.attach(expand);
-  reader.querySelector('.heading button')!.before(expand);
+  close.before(expand);
   const article=el('article');
   const showText=(text:string)=>{
   if(!article.isConnected)return;
@@ -77,7 +82,6 @@ function read(n:CelestialNode,updating=false){
   related.forEach(id=>view.append(row(get(id),true)));
  }else{
   const c=children(n.id);
-  const title=reader.querySelector('.heading b')!;
   const toggleList=button(tr('Contenuto della cartella')+' · '+n.title,'chevrondown',()=>{
    const open=reader.classList.toggle('list-open');
    toggleList.setAttribute('aria-expanded',String(open));
@@ -111,11 +115,11 @@ function showSelection(id:string,updating:boolean){
  backButton.hidden=!id;
  if(id){
   const n=get(id);
-  path.append(backButton,button('VOID Nexus','',home,'VOID Nexus'));
-  for(const v of branch(id).filter(v=>v.kind!=='note')){
+  path.append(button('VOID Nexus','',home,'VOID Nexus'));
+  for(const v of branch(id).slice(0,-1)){
     path.append(icon('chevron'),button(v.title,'',()=>select(v.id),v.title));
   }
-  path.scrollLeft=path.scrollWidth;read(n,updating);
+  read(n,updating);path.scrollLeft=path.scrollWidth;
  }
 }
 function dataBlock(){

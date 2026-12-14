@@ -21,7 +21,7 @@ Scegli **Apri VOID Nexus** nelle impostazioni del plugin o nella palette dei com
 - In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Al primo avvio trovi **Orizzonte** e **Grafite**. Gli aggiornamenti conservano le scelte salvate. La palette **Grafite** abbina il cielo nero carbone e le stelle neutre a un disco bianco caldo con bordi ambrati in tutti e cinque gli aspetti. Puoi regolare la luminosità dei collegamenti e la velocità dei rocket separatamente. La velocità va dal 5% al 60% e il valore iniziale è 25%.
 - **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
 
-La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile le sottocartelle si aprono con l’elenco visibile. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa si adatta allo spazio libero sopra il pannello.
+La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile le sottocartelle si aprono con l’elenco visibile. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa centra la cartella nello spazio libero e regola lo zoom per includere le note delle sottocartelle. Le stelle dello sfondo si attenuano durante la selezione. Tocca il percorso nella testata del pannello per risalire alle cartelle superiori.
 
 Quando leggi una nota, puoi seguire i rimandi nel testo o scegliere una voce in **Collegamenti**. Le stelle mantengono le loro posizioni. Le linee e i rocket ricompaiono quando torni a una cartella o alla panoramica.
 
