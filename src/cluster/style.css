@@ -278,7 +278,19 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
  body:not(.expanded) #reader.folder-sheet:not(.list-open){height:auto}
  #reader.folder-sheet:not(.list-open) .scroll{display:none}
  #folder-toggle{display:flex;flex:1;min-width:0;min-height:44px;justify-content:flex-start;font-weight:550;font-size:15px}
- #folder-toggle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ /* Wrap before measuring labels and sheet bounds, including unbroken filenames. */
+ .tag{width:max-content;max-width:min(48vw,205px)}
+ .tag strong,.tag.note strong,.tag.note strong span,#matches .row span,.columns .row>span{
+  display:block;max-width:none;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip
+ }
+ .tag.note strong span{display:inline}
+ #path button{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 54px);white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+ #reader .heading{flex-shrink:0}
+ #folder-toggle span,#reader:not(.folder-sheet) .heading b{
+  display:block;min-width:0;max-height:min(18dvh,140px);overflow:auto;
+  white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3
+ }
+ #folder-toggle span{padding-block:3px}
  #folder-toggle svg{order:1;margin-left:auto;transform:rotate(180deg);color:var(--dust)}
  #folder-toggle[aria-expanded=true] svg{transform:none}
  #reader.folder-sheet .heading button:last-child{min-width:44px;min-height:44px}

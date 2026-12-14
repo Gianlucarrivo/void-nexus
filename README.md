@@ -62,7 +62,7 @@ The plugin files are in `dist/void-nexus/`. To test the Quasar jets, run `npx pl
 
 ## Verify a release
 
-Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.5`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
+Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.6`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
 
 To verify a downloaded file, run `gh attestation verify main.js --repo Gianlucarrivo/void-nexus`. Repeat for `styles.css` and `manifest.json`.
 

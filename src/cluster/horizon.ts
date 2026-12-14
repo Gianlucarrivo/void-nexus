@@ -70,7 +70,7 @@ void main(){
  vec2 warped=.5+q/9.*(1.-deflect/b);
  if(rawRows)warped.y=1.-warped.y;
  vec3 bg=texture(sky,warped).rgb;
- if(b>4.47){frag=vec4(bg,1.);return;}
+ if(b>4.47){frag=vec4(0.);return;}
  float glow=0.;
  float ny=cos(inc),nz=sin(inc);
  float crossAt=mod(atan(-nz,dir.y*ny)+3.14159265,3.14159265);
@@ -104,11 +104,13 @@ void main(){
  vec3 radiance=1.-exp(-light*mix(tint,outerTint,.75*smoothstep(1.34,3.55,b))*1.67);
  if(style==3.)bg*=mix(.28,1.,smoothstep(1.38,4.36,b));
  vec3 result=bg*nearSide*(1.-radiance*.84)+radiance;
- frag=vec4(result,1.);
+ // Blend the edge with the live canvas, never paint a rectangular sky patch.
+ float mask=1.-smoothstep(4.05,4.47,b);
+ frag=vec4(result*mask,mask);
 }`;
 function engine(){
  const canvas=makeElement('canvas'),source=makeElement('canvas'),ctx=source.getContext('2d',{alpha:false})!;
- const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});
  if(!gl)return;
  const program=gl.createProgram();
  for(const [type,src] of [[gl.VERTEX_SHADER,`#version 300 es
@@ -138,16 +140,20 @@ function engine(){
  // Stage just the sky behind the lens, leaving the foreground and current pose live.
  const webkit=host.webkit;
  let staged='',lastX=0,lastY=0,lastRadius=0,lastAngle=0,lastInc=0,stamp=0;
+ let skyKey='',skyStamp=0,skyRadius=0,skyX=0,skyY=0;
  const uni=['time','inc','angle','power','size','style'].map(loc),tint=loc('tint'),outer=loc('outerTint');
- return (c:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,inc:number,a:number)=>{
+ return (c:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,inc:number,a:number,targetRadius:number)=>{
   if(gl.isContextLost())return false;
   const dpr=c.getTransform().a,extent=r*9;
-  const size=clamp(Math.round(extent*dpr*quality().resolution/96)*64,quality().resolution===1?128:256,quality().lens);
+  // Grow once for the destination and defer shrinking until the camera settles.
+  const profile=quality();
+  const wanted=clamp(Math.round(Math.max(r,targetRadius)*9*dpr*profile.resolution/96)*64,profile.resolution===1?128:256,profile.lens);
+  const size=targetRadius?Math.min(profile.lens,Math.max(canvas.width,wanted)):wanted;
   if(canvas.width!==size||canvas.height!==size){
    canvas.width=canvas.height=source.width=source.height=size;
    gl.viewport(0,0,size,size);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-   staged='';
+   staged=skyKey='';
   }
   const l=x-extent/2,t=y-extent/2;
   const capture=()=>{
@@ -156,20 +162,28 @@ function engine(){
   };
   const pipeline=webkit&&o.quality===2;
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,pipeline?0:1);gl.uniform1i(rows,Number(pipeline));
-  if(pipeline){
-   const key=[o.theme,o.tone,o.brightness,o.clouds,o.stars,o.swarm,c.canvas.width,c.canvas.height].join('/');
-   const now=performance.now();
-   // Discard the staged sky on a cut, resize, resume, or fast change of viewpoint.
-   const reuse=key===staged&&now-stamp<75&&Math.hypot(x-lastX,y-lastY)<r*.24&&
-     Math.abs(lastRadius-r)<r*.035&&Math.abs(lastAngle-a)+Math.abs(lastInc-inc)<.045;
-   if(!reuse)capture();
-   const sky=ctx.getImageData(0,0,size,size);
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,sky.data);
-   if(reuse)capture();
-   staged=key;lastX=x;lastY=y;lastRadius=r;lastInc=inc;lastAngle=a;stamp=now;
-  }else{
-   staged='';capture();
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
+  const moving=webkit&&targetRadius>0;
+  const key=pipeline||moving?[o.quality,o.theme,o.tone,o.brightness,o.clouds,o.stars,o.swarm,c.canvas.width,c.canvas.height].join('/'):'';
+  const now=performance.now();
+  // WebKit synchronizes CPU and GPU on a sky upload. During a camera move
+  // only reuse the background, never the live disk shader or foreground.
+  const reuseSky=moving&&skyKey===key&&now-skyStamp<60&&Math.hypot(x-skyX,y-skyY)<r*.7&&Math.abs(r-skyRadius)<r*.18;
+  if(!moving)skyKey='';
+  if(!reuseSky){
+   if(moving){skyKey=key;skyStamp=now;skyX=x;skyY=y;skyRadius=r;staged=''}
+   if(pipeline){
+    // Discard the staged sky on a cut, resize, resume, or fast change of viewpoint.
+    const reuse=key===staged&&now-stamp<75&&Math.hypot(x-lastX,y-lastY)<r*.24&&
+      Math.abs(lastRadius-r)<r*.035&&Math.abs(lastAngle-a)+Math.abs(lastInc-inc)<.045;
+    if(!reuse)capture();
+    const sky=ctx.getImageData(0,0,size,size);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,sky.data);
+    if(reuse)capture();
+    staged=moving?'':key;lastX=x;lastY=y;lastRadius=r;lastInc=inc;lastAngle=a;stamp=now;
+   }else{
+    staged='';capture();
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
+   }
   }
   [time,inc,a,o.bend*.01,size,o.theme].forEach((v,i)=>gl.uniform1f(uni[i],v));
   gl.uniform3fv(tint,color().disk);gl.uniform3fv(outer,color().outer);gl.drawArrays(gl.TRIANGLES,0,3);
@@ -206,11 +220,11 @@ function annuli(g:CanvasRenderingContext2D,x:number,y:number,r:number,t:number,i
  }
  g.restore();
 }
-export function horizon(g:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,tilt:number,yaw:number,bank=0){
+export function horizon(g:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,tilt:number,yaw:number,bank=0,targetRadius=0){
  const inc=clamp(o.tilt*Math.PI/180+tilt,-1.48,1.48);
  const a=roll(tilt,yaw)+bank;
  const visible=x+r*4.5>=0&&y+r*4.5>=0&&x-r*4.5<=innerWidth&&y-r*4.5<=innerHeight;
- if(visible&&!render?.(g,x,y,r,time,inc,a))annuli(g,x,y,r,time,inc,a);
+ if(visible&&!render?.(g,x,y,r,time,inc,a,targetRadius))annuli(g,x,y,r,time,inc,a);
  if(o.theme===2)quasar(g,x,y,r,time,a,inc,!!render&&o.quality===2);
 }
 export const gpu=()=>!!render;

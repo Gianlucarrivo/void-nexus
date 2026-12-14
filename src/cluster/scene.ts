@@ -57,7 +57,8 @@ function resize(){
 function label(n:CelestialNode){
  const e=makeElement('button');e.className='tag '+n.kind;e.dataset.id=n.id;
  const title=makeElement('strong');title.textContent=n.title;e.title=n.title;
- if(n.kind==='note'&&n.title.includes(' · ')){const [name,num]=n.title.split(' · ');title.textContent='';const cut=makeElement('span');cut.textContent=name;title.append(cut,' · '+num)}
+ const suffix=n.title.lastIndexOf(' · ');
+ if(n.kind==='note'&&suffix>0){const name=n.title.slice(0,suffix),num=n.title.slice(suffix+3);title.textContent='';const cut=makeElement('span');cut.textContent=name;title.append(cut,' · '+num)}
  const sub=makeElement('span');sub.textContent=n.kind==='note'?'':n.totalNotes+' '+(n.totalNotes===1?tr('nota'):tr('note'));
  e.append(title,sub);e.setAttribute('aria-label',n.title+(sub.textContent?', '+sub.textContent:''));
  e.onclick=()=>{if(n.id!==focus||chosen)act(n.id)};
@@ -225,6 +226,18 @@ function trails(cx:number,cy:number,R:number,opacity:number){
  }
  g.restore();
 }
+// Apply only the remaining fraction of a smoothstep so the destination can
+// follow the orbit. A second tap starts from the actual displayed pose.
+const travelDuration=.5;
+let travel=travelDuration,lensTarget=0,anchored=false;
+function remaining(t:number){
+ const u=t/travelDuration;
+ return (1-u)*(1-u)*(1+2*u);
+}
+function startTravel(){
+ travel=reduced.matches?travelDuration:0;
+ wake();
+}
 function update(dt:number){
  const rate=reduced.matches||!started?1:1-Math.exp(-dt*6.6),lerp=(a:number,b:number)=>a+(b-a)*rate;
  extent=Math.min(mobile?W*.347:W*.25,H*(mobile?.25:.35));
@@ -269,7 +282,16 @@ function update(dt:number){
  }
  const nextZoom=goal*scale;
  const startZoom=zoom;
- zoom=lerp(zoom,nextZoom);
+ const moving=travel<travelDuration&&!visit&&!reduced.matches;
+ let step=rate;
+ if(moving){
+  const left=remaining(travel);
+  travel=Math.min(travelDuration,travel+dt);
+  step=1-remaining(travel)/left;
+ }else travel=travelDuration;
+ const glide=(a:number,b:number)=>a+(b-a)*step;
+ lensTarget=travel<travelDuration?R*nextZoom:0;
+ zoom=glide(zoom,nextZoom);
  span=extent*zoom;
  // Track the moving barycentre while scaling all positions around it.
  const tx=px+panX-(pin?target.x*zoom:0),ty=py+panY-(pin?target.y*zoom:0);
@@ -279,9 +301,9 @@ function update(dt:number){
   holeX=W*.5;holeY=H*.5;
  }else if(pin){
   const wasX=holeX+target.x*startZoom,wasY=holeY+target.y*startZoom;
-  holeX=lerp(wasX,px+panX)-target.x*zoom;holeY=lerp(wasY,py+panY)-target.y*zoom;
-  if((!selected&&!framed)||(Math.abs(wasX-px-panX)<5&&Math.abs(wasY-py-panY)<5)||reduced.matches){holeX=tx;holeY=ty}
- }else{holeX=lerp(holeX,tx);holeY=lerp(holeY,ty)}
+  holeX=glide(wasX,px+panX)-target.x*zoom;holeY=glide(wasY,py+panY)-target.y*zoom;
+  if((!selected&&!framed&&(!moving||anchored))||(!moving&&Math.hypot(wasX-px-panX,wasY-py-panY)<.1)||reduced.matches){holeX=tx;holeY=ty}
+ }else{holeX=glide(holeX,tx);holeY=glide(holeY,ty)}
  centerX=holeX;centerY=holeY;blackR=R*zoom;hitCore=[holeX,holeY,blackR];
  for(const p of points){
    p.x=holeX+p.nx*zoom;p.y=holeY+p.ny*zoom;
@@ -375,7 +397,7 @@ function draw(){
    const p=hubs.get(v.id)!;spot(white,centerX+p.x*zoom,centerY+p.y*zoom,p.r*zoom*1.36,.041*p.light);
  }
  g.globalCompositeOperation='source-over';g.globalAlpha=1;
- horizon(g,holeX,holeY,blackR,effectsTime,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
+ horizon(g,holeX,holeY,blackR,effectsTime,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56,0,lensTarget);
  g.globalCompositeOperation='lighter';
  const target=chosen&&!zen&&window.document.body.classList.contains('expanded')?'':chosen;
  function segment(a:typeof points[number],b:typeof points[number]){
@@ -464,11 +486,16 @@ function placeNames(){
    if(x<startX-10||x>endX+10||y<startY-16||y>endY+10){e.hidden=true;continue}
    const [w,ht]=labelSizes.get(e)!;
    const dir=x-w-8<startX+margin?1:x+w+8>endX-margin?-1:x<centerX?-1:1;
-   const dx=clamp(x+(dir<0?-w-8:8),startX+margin,endX-w-margin);
+   const gap=mobile?14:8;
+   let dx=clamp(x+(dir<0?-w-gap:gap),startX+margin,endX-w-margin);
    let dy=clamp(y-ht*.5-5,startY,endY-ht-5);
-   const fits=(pY:number)=>pY>=startY&&pY+ht<endY&&Math.hypot(clamp(holeX,dx,dx+w)-holeX,clamp(holeY,pY,pY+ht)-holeY)>blackR*1.32&&avoid.every(([l,t,r,b])=>dx>r+6||dx+w<l-6||pY>b+3||pY+ht<t-3);
+   // A wrapped label may be wider than half the available map. Keep
+   // the selected star and its hit target clear even on a narrow phone.
+   const beside=!mobile||x<dx-12||x>dx+w+12;
+   if(!beside)dx=clamp(x-w*.5,startX+margin,endX-w-margin);
+   const fits=(pY:number)=>(beside||y<pY-12||y>pY+ht+12)&&pY>=startY&&pY+ht<endY&&Math.hypot(clamp(holeX,dx,dx+w)-holeX,clamp(holeY,pY,pY+ht)-holeY)>blackR*1.32&&avoid.every(([l,t,r,b])=>dx>r+6||dx+w<l-6||pY>b+3||pY+ht<t-3);
    if(!fits(dy)){
-    const test=[dy-ht-8,dy+ht+8,dy-ht*2-12,dy+ht*2+12].find(fits);
+    const test=[y-ht-14,y+14,dy-ht-8,dy+ht+8,dy-ht*2-12,dy+ht*2+12].find(fits);
     if(test===undefined){e.hidden=true;continue}dy=test;
    }
    if(e.hidden)e.hidden=false;
@@ -564,7 +591,7 @@ canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onwheel=e=>{e.preventDefault();scene.zoom(Math.exp(-clamp(e.deltaY,-150,150)*.0027))};
 function layout(){measurePanel();wake()}
 export const scene={
- layout,
+ layout(){layout();startTravel()},
  start(select:typeof act,reset:typeof home,zenToggle:typeof toggle,stats:typeof summary){
   if(location.search.includes('inspect=1'))Object.assign(window,{clusterProbe:()=>scene.inspect()});
   const observer=new ResizeObserver(layout);
@@ -578,10 +605,11 @@ export const scene={
   const deeper=id&&focus&&id!==focus&&get(id).depth>get(focus).depth&&!chosen;
   zoomBase=deeper?Math.min(zoom*1.16,4.6):(!focus&&id&&zoom>1.2?Math.min(zoom*1.33,5.4):1);
   const visible=mark.x>6&&mark.x<W-6&&mark.y>58&&mark.y<H-58;
+  anchored=visible&&!page&&!mobile;
   anchorX=page?(mobile?.5:.38):visible?mark.x/W:.5;
   anchorY=page?(mobile?.31:.5):visible?mark.y/H:.42;
   chosen=id&&get(id).kind==='note'?id:'';focus=chosen?parent(get(id)):id;panel=withPanel;
-  if(!id){restore.cancel();yaw=0;tilt=0}orient();labels();wake();
+  if(!id){restore.cancel();yaw=0;tilt=0}orient();labels();startTravel();
  },
  refresh(){
     skyTime=farTime=-Infinity;
@@ -619,7 +647,7 @@ export const scene={
    for(const p of points)p.show=!focus||p.ancestry.includes(focus)?1:o.dim*.01;
    wake();
  },
- zoom(f:number){goal=clamp(goal*f,.55,Math.max(goal,4))},
+ zoom(f:number){travel=travelDuration;goal=clamp(goal*f,.55,Math.max(goal,4))},
  pause(){still=!still;return still},
  links(){showLinks=!showLinks;return showLinks},
  zen(v:boolean){zen=v;hot='';tip.hidden=true;labels();layout()},
