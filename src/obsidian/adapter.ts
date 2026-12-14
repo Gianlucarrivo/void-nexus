@@ -98,18 +98,60 @@ export class ObsidianAdapter implements Adapter {
     return this.saveQueue;
   }
 
-  private indexFiles(): TFile[] {
-    // Only Orbite exposes the attachment filter. Cluster needs Markdown alone.
-    return this.readOnly ? this.app.vault.getMarkdownFiles() : this.app.vault.getFiles();
+  // One pass over the public folder tree supplies both empty folders and map entries.
+  // Keep the index in this view only. File bodies are not part of this index.
+  private readonly index = new Map<string,{path:string;file:TFile;metadataId:unknown}>();
+
+  private accepts(file:TAbstractFile | null):file is TFile {
+    return file instanceof TFile && (!this.readOnly || file.extension.toLowerCase()==='md');
+  }
+
+  private indexEntry(file:TFile) {
+    const metadataId:unknown=file.extension.toLowerCase()==='md'
+      ? this.app.metadataCache.getFileCache(file)?.frontmatter?.id : null;
+    return {path:file.path,file,metadataId};
+  }
+
+  private readTree():TFolder[] {
+    const folders:TFolder[]=[];
+    const pending=[this.app.vault.getRoot()];
+    this.index.clear();
+    while(pending.length){
+      const directory=pending.pop()!;
+      for(const entry of directory.children){
+        if(entry instanceof TFolder){
+          folders.push(entry);
+          pending.push(entry);
+        } else if(this.accepts(entry))this.index.set(entry.path,this.indexEntry(entry));
+      }
+    }
+    return folders;
+  }
+
+  private updateEntries(paths:Set<string>):boolean {
+    let changed=false;
+    for(const path of paths){
+      const file=this.app.vault.getAbstractFileByPath(path);
+      if(!this.accepts(file)){
+        if(this.index.delete(path))changed=true;
+        continue;
+      }
+      const previous=this.index.get(path);
+      const next=this.indexEntry(file);
+      if(!previous||previous.metadataId!==next.metadataId)changed=true;
+      this.index.set(path,next);
+    }
+    return changed;
   }
 
   async load(): Promise<VaultSnapshot> {
     await this.ensureSettings();
     if (this.disposed) return { notes: [], folders: [] };
     this.invalidateSearchResults();
-    const files = this.indexFiles();
-    this.refreshIdentities(files);
-    this.refreshFolders();
+    const folders = this.readTree();
+    const files = Array.from(this.index.values(), entry=>entry.file);
+    this.refreshIdentities();
+    this.refreshFolders(folders);
     this.records.clear();
     for (let i = 0; i < files.length; i++) {
       if (this.disposed) return { notes: [], folders: [] };
@@ -122,14 +164,7 @@ export class ObsidianAdapter implements Adapter {
     return this.snapshot();
   }
 
-  /** TFolder traversal includes real empty folders; the vault root itself is virtual. */
-  private refreshFolders(): boolean {
-    const entries: TFolder[] = [];
-    const stack: TAbstractFile[] = [...this.app.vault.getRoot().children];
-    while (stack.length) {
-      const current = stack.pop()!;
-      if (current instanceof TFolder) { entries.push(current); stack.push(...current.children); }
-    }
+  private refreshFolders(entries:TFolder[]): boolean {
     const before = JSON.stringify(this.folderIdentities);
     const noteIds = new Set(Object.values(this.identities));
     const saved: Record<string, string> = Object.create(null) as Record<string,string>;
@@ -146,12 +181,9 @@ export class ObsidianAdapter implements Adapter {
     return before !== JSON.stringify(this.folderIdentities);
   }
 
-  private refreshIdentities(files: TFile[]): Set<string> {
+  private refreshIdentities(): Set<string> {
     const previousMetadataIds = new Map(this.metadataIds);
-    const candidates = files.map(file => {
-      const metadataId:unknown=this.app.metadataCache.getFileCache(file)?.frontmatter?.id;
-      return {path:file.path,metadataId};
-    });
+    const candidates = [...this.index.values()];
     this.identities = assignIdentities(candidates, this.identities, makeId);
     this.fileById.clear();
     this.metadataIds.clear();
@@ -219,6 +251,7 @@ export class ObsidianAdapter implements Adapter {
 
   private onFile(file: TAbstractFile): void {
     if (file instanceof TFile) {
+      if(!this.accepts(file))return;
       this.invalidateSearchResults();
       this.invalidateContent(file.path);
       this.queue(file.path);
@@ -253,12 +286,16 @@ export class ObsidianAdapter implements Adapter {
       this.dirty.clear();
       const updateStructure = this.structureDirty;
       this.structureDirty = false;
-      // Rebuild only identity metadata, never file bodies; recalculate records only for dirty files.
-      const previousIdentities = JSON.stringify(this.identities);
-      const changedMetadataIds = this.refreshIdentities(this.indexFiles());
-      const identitiesChanged = previousIdentities !== JSON.stringify(this.identities);
-      const foldersChanged = updateStructure ? this.refreshFolders() : false;
+      // Revisit the tree only for structural changes. A normal edit touches just its own entry.
+      const folders = updateStructure ? this.readTree() : undefined;
+      const reconcile = updateStructure || this.updateEntries(pendingPaths);
+      const previousIdentities = reconcile ? JSON.stringify(this.identities) : '';
+      const changedMetadataIds = reconcile ? this.refreshIdentities() : new Set<string>();
+      const identitiesChanged = reconcile && previousIdentities !== JSON.stringify(this.identities);
+      const foldersChanged = folders ? this.refreshFolders(folders) : false;
       if (updateStructure) {
+        for(const path of this.index.keys())if(!this.records.has(path))pendingPaths.add(path);
+        for(const path of this.records.keys())if(!this.index.has(path))pendingPaths.add(path);
         for (const record of this.records.values()) {
           if (record.parentFolderId !== (this.folderIdentities[parentPath(record.path)] ?? null)) pendingPaths.add(record.path);
         }
@@ -273,8 +310,8 @@ export class ObsidianAdapter implements Adapter {
       }
       const paths = [...pendingPaths];
       for (let i = 0; i < paths.length; i++) {
-        const file = this.app.vault.getAbstractFileByPath(paths[i]);
-        if (file instanceof TFile && (!this.readOnly || file.extension.toLowerCase()==='md')) this.records.set(file.path, this.record(file));
+        const file = this.index.get(paths[i])?.file;
+        if (file && file.path===paths[i]) this.records.set(file.path, this.record(file));
         else {
           this.records.delete(paths[i]);
           this.explicitReferences.delete(paths[i]);
@@ -436,9 +473,11 @@ export class ObsidianAdapter implements Adapter {
     const narrowsPrevious = !!previous && normalized.length > previous.query.length && normalized.includes(previous.query);
     // A longer substring can only match files that matched the earlier substring.
     // This small cache remains useful even when body-cache eviction would cause a full rescan.
-    const files = narrowsPrevious
-      ? previous.paths.map(path => this.app.vault.getAbstractFileByPath(path)).filter((file): file is TFile => file instanceof TFile && file.extension.toLowerCase() === 'md')
-      : this.app.vault.getMarkdownFiles();
+    const files:TFile[]=[];
+    for(const path of narrowsPrevious ? previous.paths : this.index.keys()){
+      const file=this.index.get(path)?.file;
+      if(file && file.path===path && this.records.has(path) && file.extension.toLowerCase()==='md')files.push(file);
+    }
     const result: string[] = [];
     const matchingPaths: string[] = [];
     const failures: string[] = [];
@@ -474,6 +513,7 @@ export class ObsidianAdapter implements Adapter {
     this.listeners.clear();
     this.content.clear();
     this.records.clear();
+    this.index.clear();
     this.folders.clear();
     this.fileById.clear();
     this.explicitReferences.clear();

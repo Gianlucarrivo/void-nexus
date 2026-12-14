@@ -31,9 +31,9 @@ Click or tap the top-right corner once to reveal **Settings**, then again to ope
 
 ## Local data and compatibility
 
-VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. Cluster uses Obsidian’s local index of folders, Markdown files and resolved links. It reads a note’s text when you select it and shows a basic Markdown preview. Select **Aggiorna mappa** to refresh the graph after a change.
+VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. To draw the whole vault, Nexus traverses the local folder tree, including empty folders. Cluster indexes Markdown paths and resolved links. It skips attachments. Routine edits update the affected entries in memory. A folder change or rename can rebuild the tree. It reads a note’s text when you select it and shows a basic Markdown preview. Select **Refresh map** to refresh the graph after a change.
 
-Your notes stay unchanged. Orbits also lists attachments and can store file paths and identifiers in its settings. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
+Your notes stay unchanged. Orbits reuses the index for optional full-text search, which reads Markdown content. It also lists attachments and can store file paths and identifiers in its settings. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
 
 Requires Obsidian 1.8.0 or later. Cluster uses WebGL 2 for the full lens effect and falls back to a simpler Canvas view. The walkthrough and screenshots were captured with simulated Obsidian APIs using sample data. Mobile screenshots use a phone-sized viewport.
 
@@ -51,6 +51,12 @@ npm run build
 ```
 
 The plugin files are in `dist/void-nexus/`. To test the Quasar jets, run `npx playwright install chromium webkit` and then `npm run test:jet`.
+
+## Verify a release
+
+Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.8.11`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
+
+To verify a downloaded file, run `gh attestation verify main.js --repo Gianlucarrivo/void-nexus`. Repeat for `styles.css` and `manifest.json`.
 
 ## License
 

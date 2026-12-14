@@ -33,7 +33,7 @@ Richiede Obsidian 1.8.0 o successivo. Scarica `main.js`, `manifest.json` e `styl
 
 ## Dati e compatibilità
 
-Per costruire la mappa, Cluster chiede a Obsidian l’elenco delle note Markdown e delle cartelle. Orbite elenca anche gli allegati per renderli disponibili nel filtro dedicato. In Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
+Per costruire la mappa del vault, Nexus percorre la struttura locale delle cartelle, incluse quelle vuote. Cluster indicizza i percorsi Markdown e i collegamenti ed esclude gli allegati. Le modifiche ordinarie aggiornano le voci interessate in memoria. Una rinomina o una modifica alle cartelle può ricostruire l’indice. Orbite include anche gli allegati e riutilizza l’indice per la ricerca facoltativa nel testo, che legge il contenuto delle note Markdown. Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
 
 Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Dalla 0.8.8 Cluster salva le impostazioni grafiche sul dispositivo tramite le API di Obsidian, separatamente per ogni vault. Al primo avvio le preferenze condivise delle versioni precedenti non vengono importate e restano intatte. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
 

@@ -370,3 +370,40 @@ test('Cluster uses the Markdown index and never loads attachment records on refr
     assert.equal(host.savedSnapshots.length,0);
   } finally {adapter.dispose();}
 });
+
+test('Reuse the folder index for content search and update only changed metadata', async()=>{
+  const first=new TFile('Area/First.md','A comet');
+  const second=new TFile('Area/Sub/Second.md','The moon');
+  const image=new TFile('Area/Photo.jpg','A comet');
+  const host=createHost([first,second,image],{},['Empty']);
+  const root=host.vault.getRoot, cache=host.cache.getFileCache;
+  let traversals=0,secondReads=0;
+  host.vault.getRoot=()=>{traversals++;return root()};
+  host.cache.getFileCache=file=>{if(file===second)secondReads++;return cache(file)};
+  host.vault.getMarkdownFiles=host.vault.getFiles=()=>{throw new Error('Unnecessary second vault listing')};
+  const adapter=createAdapter(host);
+  try{
+    let snapshot=await adapter.load();
+    adapter.subscribe(next=>{snapshot=next});
+    assert.equal(traversals,1);
+    assert(snapshot.folders.some(f=>f.path==='Empty'));
+    assert.equal(snapshot.notes.length,3);
+    assert.equal(host.reads(),0);
+    const original=snapshot.notes.find(n=>n.path===first.path)!;
+    assert.deepEqual(await adapter.searchContent('comet'),[original.id]);
+    assert.equal(host.reads(),2);
+    secondReads=0;
+    first.text='Now a planet';first.stat.mtime++;host.vault.trigger('modify',first);
+    await settle();
+    assert.equal(secondReads,0);
+    assert.deepEqual(await adapter.searchContent('planet'),[original.id]);
+    const added=new TFile('Area/New.md','planet');
+    host.store.set(added.path,added);host.vault.trigger('create',added);
+    await settle();
+    assert.equal((await adapter.searchContent('planet')).length,2);
+    host.store.delete(added.path);host.vault.trigger('delete',added);
+    await settle();
+    assert.deepEqual(await adapter.searchContent('planet'),[original.id]);
+    assert.equal(traversals,1);
+  }finally{adapter.dispose()}
+});
