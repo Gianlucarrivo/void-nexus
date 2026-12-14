@@ -1,12 +1,22 @@
 # VOID Nexus
 
-Open a folder of photography notes, pick a shot of the Milky Way, and follow its link to a star chart in Astronomy. In VOID Nexus you can make that whole trip without leaving the map.
+**Explore your Obsidian vault as a 3D galaxy.** Folders form clusters, stars open notes, and moving trails trace the links between them. The map updates as you write and works offline.
+
+![Six folders orbiting the black hole in the Atlas sample vault with Horizon and Graphite](./images/cluster.png)
+
+## From a photo to a star chart
+
+Select **Photography** to bring all 30 notes into view, including the ones in subfolders. The cluster slows down so you can pick a star. Open **Milky Way**, then follow **Star charts** to a note in **Astronomy**.
+
+![Photography in focus with its folder path, two subfolders and a list of notes](./images/photography.png)
+
+| Browse a folder | Read and follow links | Search across folders |
+|---|---|---|
+| ![Open folder on mobile](./images/mobile-folder.png) | ![Milky Way note on mobile](./images/mobile-note.png) | ![Mobile search results for Milky Way](./images/mobile-search.png) |
+
+*Screenshots from 0.9.11 with 180 sample notes and 585 links. The silent tour shows 0.8.9 with Italian controls and English captions.*
 
 **[Watch the 28-second tour](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)** · [Download MP4](https://raw.githubusercontent.com/Gianlucarrivo/void-nexus/9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4) · [Guida in italiano](https://github.com/Gianlucarrivo/void-nexus/blob/main/README.it.md)
-
-[![Cluster walkthrough showing a folder, a linked note, search, theme controls and a flyover](./images/void-nexus-tour.webp)](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)
-
-The tour uses a sample vault with **180 notes and 585 links**. The video was recorded in Italian with English captions and no audio.
 
 ## Language
 
@@ -36,6 +46,8 @@ These preferences are local to the vault on this device. They change what you se
 ## Make the map yours
 
 Click or tap the top-right corner once to reveal **Settings**, then again to open it. Combine five black hole styles with eleven color palettes. New installations start with **Horizon** and **Graphite**, a warm-white disk with amber edges against a charcoal sky. Updates keep your saved choices. Adjust star density, cloud cover, orbital speed and the number and speed of the moving trails. You can hide the link lines and keep the trails. Under **Rockets**, set the speed from 5% to 60%. The default is 25%.
+
+![Quasar with the purple palette and appearance controls](./images/quasar-settings.png)
 
 **Zen** hides the controls. **Flyover** starts a slow camera flyover after an idle period. Drag to take over at the current angle and zoom, or press `Esc` to exit. After a manual rotation the camera normally returns to the standard view after five seconds. Change the delay or turn it off under **Navigation**.
 

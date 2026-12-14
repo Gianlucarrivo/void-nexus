@@ -1,10 +1,22 @@
 # VOID Nexus
 
-Esplora le cartelle di un vault Obsidian come gruppi di stelle. Ogni stella rappresenta una nota Markdown e la sua dimensione dipende dalla lunghezza della pagina. I collegamenti risolti tra le note diventano linee e scie luminose.
+**Esplora il tuo vault di Obsidian come una galassia 3D.** Ogni cartella forma un gruppo di stelle. Ogni stella apre una nota. Le scie luminose seguono i collegamenti da una pagina all’altra.
+
+![Le sei cartelle del vault Atlas attorno al buco nero, con Orizzonte e Grafite](./images/cluster.png)
+
+## Dalla cartella alla nota
+
+Seleziona **Photography** per avvicinarti alle sue 30 note. La mappa rallenta e inquadra anche le stelle delle sottocartelle. Apri **Milky Way** e segui il collegamento a **Star charts** per passare ad **Astronomy**.
+
+![La cartella Photography con elenco, percorso e stelle](./images/photography.png)
+
+| Esplora una cartella | Leggi e segui i link | Cerca in tutto il vault |
+|---|---|---|
+| ![Cartella aperta](./images/mobile-folder.png) | ![Nota sulla Via Lattea](./images/mobile-note.png) | ![Ricerca di Milky Way](./images/mobile-search.png) |
+
+*Schermate della 0.9.11 con 180 note e 585 collegamenti di esempio. Il tour mostra la 0.8.9, con interfaccia italiana e sottotitoli inglesi.*
 
 [Guarda il tour di 28 secondi](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)
-
-![Dalla cartella Fotografia a una nota collegata di Astronomia](./images/void-nexus-tour.webp)
 
 ## Lingua
 
@@ -20,6 +32,8 @@ Scegli **Apri VOID Nexus** nelle impostazioni del plugin o nella palette dei com
 - Dopo una rotazione la camera torna alla vista standard dopo 5 secondi di inattività. Puoi cambiare il tempo o disattivare il rientro in **Navigazione**.
 - In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Al primo avvio trovi **Orizzonte** e **Grafite**. Gli aggiornamenti conservano le scelte salvate. La palette **Grafite** abbina il cielo nero carbone e le stelle neutre a un disco bianco caldo con bordi ambrati in tutti e cinque gli aspetti. Puoi regolare la luminosità dei collegamenti e la velocità dei rocket separatamente. La velocità va dal 5% al 60% e il valore iniziale è 25%.
 - **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
+
+![Quasar e palette viola nelle impostazioni](./images/quasar-settings.png)
 
 La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile le sottocartelle si aprono con l’elenco visibile. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa centra la cartella nello spazio libero e regola lo zoom per includere le note delle sottocartelle. Le stelle dello sfondo si attenuano durante la selezione. Tocca il percorso nella testata del pannello per risalire alle cartelle superiori.
 
