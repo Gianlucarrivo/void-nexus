@@ -12,6 +12,7 @@ export interface Source {
  selected?:string;
  hiddenFolders:string[];
  saveHiddenFolders:(paths:string[])=>void;
+ update?:()=>void;
  navigate?:(action:ViewAction)=>void;
 }
 declare global { interface Window { nexusSource?:Source } }

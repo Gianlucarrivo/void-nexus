@@ -147,7 +147,6 @@ article h3{margin:18px 0 6px;font-size:15px;font-weight:600}article p{margin:0 0
 #prefs input::-moz-range-track{height:2px;background:var(--track)}
 #prefs input::-moz-range-thumb{height:11px;width:9px;background:var(--horizon);border-radius:5px;border:none}
 @media(max-width:759px){#prefs{top:auto;bottom:max(10px,env(safe-area-inset-bottom));right:9px;left:9px;width:auto;height:min(46dvh,408px)}#prefs .heading{padding:0 6px 0 14px}#prefs .heading b{font-size:14px}#prefs .scroll{padding:7px 12px 12px}.themes button{font-size:10px;gap:3px;padding:5px 0}#prefs input[type=range]{min-height:26px}}
-#refresh-map{position:fixed;top:56px;left:50%;transform:translateX(-50%);color:var(--starlight);font-size:12px;padding:3px 12px;z-index:4}
 
 @media(max-width:370px){.themes svg{width:16px}}
 
@@ -245,7 +244,7 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
 #tune::after{content:"";position:absolute;inset:-14px calc(-1 * var(--edge)) -5px -5px}
 #prefs .return-view select{color:inherit;background:var(--eclipse);border:1px solid var(--orbit);padding:4px 6px;font:inherit;min-height:30px}
 #prefs .return-view{gap:6px;margin:10px 0}
-#path,#refresh-map,body.empty #info{margin-top:var(--safe-top)}
+#path,body.empty #info{margin-top:var(--safe-top)}
 #path{margin-left:var(--safe-left)}
 #prefs{right:calc(18px + var(--safe-right));top:calc(64px + var(--safe-top));bottom:calc(18px + var(--safe-bottom))}
 @media(pointer:coarse){
@@ -296,7 +295,7 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
  #reader.folder-sheet .heading button:last-child{min-width:44px;min-height:44px}
 }
 /* Frost only the visible floating surfaces, with a separate pill for the input. */
-#reader,#prefs,#dialog,.entry,.searching .suggestions,#path:not(:empty),#refresh-map,#tune,body.empty #info{
+#reader,#prefs,#dialog,.entry,.searching .suggestions,#path:not(:empty),#tune,body.empty #info{
  background:linear-gradient(145deg,var(--sheen),transparent 65%),var(--glass);
  border:1px solid var(--orbit);
  box-shadow:inset 0 1px 0 var(--sheen),0 6px 22px var(--elevation);
@@ -307,7 +306,6 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
 #reader,#prefs,#dialog,.searching .suggestions{border-radius:14px;overflow:hidden}
 .entry,#lookup,#lookup #dismiss{border-radius:999px}
 .entry:focus-within{border-color:var(--track);box-shadow:inset 0 1px 0 var(--sheen),0 0 0 2px var(--hover)}
-header.searching ~ #refresh-map{display:none}
 #prefs :is(#mode,#quality),.search{border-radius:9px}
 button:not(.tag),select,#tip,article pre{border-radius:7px}
 .swatches i,#prefs :is(#mode,#quality) button{border-radius:5px}
@@ -323,12 +321,12 @@ button:not(.tag),select,#tip,article pre{border-radius:7px}
 }
 @media(prefers-reduced-transparency:reduce){
  :root,:root[data-mode=light]{--glass:var(--eclipse);--paper:var(--eclipse)}
- body.expanded #reader,body :is(#reader,#prefs,#dialog,.entry,.suggestions,#path,#refresh-map,#tune,#info){-webkit-backdrop-filter:none;backdrop-filter:none}
+ body.expanded #reader,body :is(#reader,#prefs,#dialog,.entry,.suggestions,#path,#tune,#info){-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 
 }
 [hidden],body.zen>:not(canvas){display:none}
-body.expanded>:is(header,#labels,#vault-name,#info,#path,#refresh-map,#tip){display:none}
+body.expanded>:is(header,#labels,#vault-name,#info,#path,#tip){display:none}
 body.flying>:not(canvas){display:none}
 
 /* Folder visibility */
@@ -353,3 +351,7 @@ body.flying>:not(canvas){display:none}
 #apply-folders{padding:0 13px;background:var(--horizon);color:var(--eclipse);font-weight:600}
 @media(pointer:coarse),(max-width:759px){.folder-choice,.folder-footer button,#manage-folders{min-height:42px}.folder-picker .search input{font-size:16px}.folder-footer{gap:6px;padding:8px 12px}}
 @media(max-height:460px){.folder-picker>.notice{display:none}#dialog.folder-picker{max-height:90dvh}.folder-footer{padding-block:4px}}
+
+.swatches button.graphite{grid-column:1/-1;flex-direction:row;gap:8px;min-height:30px}
+.swatches button.graphite i{width:40px;height:12px}
+@media(pointer:coarse){.swatches button.graphite{min-height:44px}}

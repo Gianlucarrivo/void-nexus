@@ -8,8 +8,9 @@ export function pageWeight(bytes:number){
  if(!Number.isFinite(bytes)||bytes<=0)return 0;
  return Math.min(1,Math.log1p(bytes/2048)/Math.log(33));
 }
-/** Radius of the solid light, in screen CSS pixels. Glow is a separate pass. */
+/** Nominal radius in CSS pixels. Size is primarily driven by the note, even at high zoom. */
 export function noteRadius(weight:number,zoom:number,mobile:boolean){
- const base=.83+2.35*weight**1.25;
- return Math.max(.8,Math.min(mobile?3.5:4.2,base*(mobile?.83:1)*zoom**.38));
+ const limit=mobile?1.75:2;
+ const scale=Math.min(1,.93*zoom**.16);
+ return .8+(limit-.8)*weight**1.22*scale;
 }

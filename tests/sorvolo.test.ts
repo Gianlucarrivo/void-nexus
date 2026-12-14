@@ -18,7 +18,7 @@ test('Sorvolo mantiene la continuità del movimento su più cicli',()=>{
  }
 });
 test('Le palette assegnano accenti indipendenti e reagiscono all’aspetto',()=>{
- assert.equal(tones.length,10);
+ assert.equal(tones.length,11);
  for(let i=1;i<tones.length;i++){
   const variants=aspects.map((_,j)=>palette(j,i));
   assert.equal(new Set(variants.map(x=>x.sky)).size,5);
@@ -31,4 +31,37 @@ test('Ogni sorvolo parte al centro e segue una sequenza indipendente',()=>{
  assert.equal(a(0).scale,1);assert.equal(b(0).scale,1);
  assert(a(8).yaw<0&&b(8).yaw>0);
  assert.notEqual(a(8).scale,b(8).scale);
+});
+
+test('Grafite tiene il fuoco nel disco, le note e il cielo neutri in ogni aspetto',()=>{
+ const i=tones.findIndex(t=>t.title==='Grafite'||t.title==='Graphite');
+ assert.equal(i,10);
+ for(let j=0;j<aspects.length;j++){
+  const p=palette(j,i);
+  for(const hex of [p.star,p.line,p.accent,p.sky]){
+   const c=hex.slice(1).match(/../g)!.map(x=>parseInt(x,16));
+   assert(Math.max(...c)-Math.min(...c)<=10);
+  }
+  assert(p.disk[0]>p.disk[1]&&p.disk[1]>p.disk[2]);
+  assert(p.disk[1]>=.65&&p.disk[2]>=.4);
+  assert(p.outer[2]<p.disk[2]&&p.outer[1]<p.disk[1]);
+  assert(Math.max(...p.mist)<.25);
+ }
+});
+
+import {diskPose} from '../src/cluster/disk-pose';
+test('Il disco cambia apertura con il trascinamento e ritorna dopo 360 gradi',()=>{
+ const tau=2*Math.PI;
+ for(let i=0;i<aspects.length;i++){
+  const pose=(yaw:number,tilt=0)=>diskPose(i,9,yaw,tilt,0);
+  const a=pose(0),b=pose(Math.PI),c=pose(tau);
+  assert(Math.abs(a.inc+b.inc)<1e-8&&Math.abs(a.inc-b.inc)>.3);
+  assert(Math.abs(pose(1.2).phase)>.8);
+  assert(Math.abs(pose(0,.5).inc-a.inc)>.32);
+  for(const key of ['inc','angle','phase'] as const)assert(Math.abs(a[key]-c[key])<1e-8);
+  for(const degrees of [-80,0,80])for(let n=0;n<60;n++){
+   const p=diskPose(i,degrees,tau*n/60,1.45*Math.sin(n),n);
+   assert(Object.values(p).every(Number.isFinite));
+  }
+ }
 });

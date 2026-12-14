@@ -29,7 +29,11 @@ export function pageReader(reader:HTMLElement,veil:HTMLElement){
  return {
    expanded:()=>expanded,shrink:()=>set(false),
    attach(button:HTMLButtonElement){
-    control=button;button.id='expand';button.setAttribute('aria-expanded','false');
+    control=button;button.id='expand';button.setAttribute('aria-expanded',String(expanded));
+    if(expanded){
+     const name=tr('Riduci pagina');
+     button.title=name;button.setAttribute('aria-label',name);button.replaceChildren(icon('shrink'));
+    }
     button.onclick=()=>set(!expanded);
    }
  };

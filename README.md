@@ -21,7 +21,7 @@ Choose **Open Void Nexus** in the plugin settings or command palette. The ribbon
 - **Search** with `/` or the field at the top. Type part of a title, alias, or path.
 - **Return** by selecting the black hole. From the overview, select it again for note counts and the most connected pages.
 
-Selecting a cluster slows its rotation. Subfolders move more slowly still. On mobile, tap the folder title at the bottom to show or hide its contents. The camera centers the group in the space above the list.
+Selecting a cluster slows its rotation. Subfolders move more slowly still. On mobile, subfolders open with their contents visible. Tap the folder title to collapse or reopen the list. The camera centers the group in the space above the list.
 
 While reading, follow internal links in the preview or choose a note from **Links**. The map keeps stars in place and hides lines and rockets until you return to a folder or the overview.
 
@@ -33,13 +33,13 @@ These preferences are local to the vault on this device. They change what you se
 
 ## Make the map yours
 
-Click or tap the top-right corner once to reveal **Settings**, then again to open it. Combine five black hole styles with ten color palettes. Adjust star density, cloud cover, orbital speed and the number and speed of the moving trails. You can hide the link lines and keep the trails. Under **Rockets**, set the speed from 5% to 60%. The default is 25%.
+Click or tap the top-right corner once to reveal **Settings**, then again to open it. Combine five black hole styles with eleven color palettes. New installations start with **Horizon** and **Graphite**, a warm-white disk with amber edges against a charcoal sky. Updates keep your saved choices. Adjust star density, cloud cover, orbital speed and the number and speed of the moving trails. You can hide the link lines and keep the trails. Under **Rockets**, set the speed from 5% to 60%. The default is 25%.
 
 **Zen** hides the controls. **Flyover** starts a slow camera flyover after an idle period. Drag to take over at the current angle and zoom, or press `Esc` to exit. After a manual rotation the camera normally returns to the standard view after five seconds. Change the delay or turn it off under **Navigation**.
 
 ## Local data and compatibility
 
-VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. To draw the whole vault, Nexus traverses the local folder tree, including empty folders. Cluster indexes Markdown paths and resolved links. It skips attachments. Routine edits update the affected entries in memory. A folder change or rename can rebuild the tree. It reads a note’s text when you select it and shows a basic Markdown preview. Select **Refresh map** to refresh the graph after a change.
+VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. To draw the whole vault, Nexus traverses the local folder tree, including empty folders. Cluster indexes Markdown paths and resolved links. It skips attachments. Routine edits update the affected entries in memory. A folder change or rename can rebuild the tree. It reads a note’s text when you select it and shows a basic Markdown preview. The map updates automatically when notes, folders, or links change.
 
 Your notes stay unchanged. Nexus stores hidden folder paths locally. Settings from previous versions are left in place. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
 
@@ -62,7 +62,7 @@ The plugin files are in `dist/void-nexus/`. To test the Quasar jets, run `npx pl
 
 ## Verify a release
 
-Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.6`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
+Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.7`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
 
 To verify a downloaded file, run `gh attestation verify main.js --repo Gianlucarrivo/void-nexus`. Repeat for `styles.css` and `manifest.json`.
 

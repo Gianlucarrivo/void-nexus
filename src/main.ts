@@ -53,7 +53,6 @@ export default class VoidNexusPlugin extends Plugin {
       const moved=renameHidden(paths,oldPath,file.path);
       if(moved.some((path,i)=>path!==paths[i])||moved.length!==paths.length){
         this.app.saveLocalStorage(HIDDEN_FOLDERS,moved);
-        for(const leaf of this.leaves())if(leaf.view instanceof ClusterView)leaf.view.refreshAfterRename();
       }
     }));
   }

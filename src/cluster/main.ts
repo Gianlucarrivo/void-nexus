@@ -8,7 +8,7 @@ import {pageReader} from './reader';
 import {headerSearch} from './search';
 import {prefsUI} from './options';
 import {scene} from './scene';
-import {graph,pages,get,groups,children,branch,links,relations,ranked} from './model';
+import {graph,pages,get,groups,children,branch,links,relations,ranked,reloadModel} from './model';
 import {searchNodes} from '../core/graph';
 import {icon} from '../icons';
 import {source,live} from './source';
@@ -32,7 +32,7 @@ const button=(name:string,ic:string,fn:()=>void,txt='')=>{
  const b=el('button');b.title=name;b.setAttribute('aria-label',name);
  if(ic)b.append(icon(ic));if(txt)b.append(el('span',txt));b.onclick=fn;return b
 };
-function closeModal(){if(!shade.hidden){shade.hidden=true;dialog.replaceChildren();dialog.classList.remove('folder-picker');dialog.setAttribute('aria-label',tr('Esplora'));if(previous?.isConnected)previous.focus({preventScroll:true})}}
+function closeModal(){if(!shade.hidden){refreshSummary=undefined;shade.hidden=true;dialog.replaceChildren();dialog.classList.remove('folder-picker');dialog.setAttribute('aria-label',tr('Esplora'));if(previous?.isConnected)previous.focus({preventScroll:true})}}
 function home(){closeModal();history=[];select('',false)}
 function back(){if(!shade.hidden){closeModal();return}select(history.pop()||'',false)}
 function toggle(){lookup.close();by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');zen=!zen;closeModal();window.document.body.classList.toggle('zen',zen);scene.zen(zen)}
@@ -47,10 +47,12 @@ function heading(name:string,ic:string,close:()=>void){
  const h=el('div','','heading'),title=el('b',name);title.title=name;h.append(icon(ic),title,button(tr('Chiudi'),'close',close));return h;
 }
 const pagesByPath=new Map(pages.map(n=>[n.path,n.id]));
-function read(n:CelestialNode){
+function read(n:CelestialNode,updating=false){
+ const scroll=updating?reader.querySelector('.scroll')?.scrollTop??0:0;
+ const listOpen=n.kind==='folder'&&(updating?reader.classList.contains('list-open'):!!n.parentFolderId);
  const view=el('div','','scroll');view.tabIndex=0;
  reader.classList.toggle('folder-sheet',n.kind!=='note');
- reader.classList.remove('list-open');
+ reader.classList.toggle('list-open',listOpen);
  reader.replaceChildren(heading(n.title,n.kind==='note'?'planet':'folder',home),view);
  if(n.kind==='note'){
   const expand=button(tr('Espandi pagina'),'expand',()=>{});
@@ -66,6 +68,7 @@ function read(n:CelestialNode){
     return dest?pagesByPath.get(dest):undefined;
   },id=>select(id));
   if(!raw)article.append(el('p',tr('Nota vuota.')));
+  if(updating)view.scrollTop=scroll;
   };
   article.textContent=tr('Caricamento…');
   view.append(article);
@@ -82,7 +85,7 @@ function read(n:CelestialNode){
   },n.title);
   view.id='folder-items';toggleList.id='folder-toggle';
   toggleList.setAttribute('aria-controls',view.id);
-  toggleList.setAttribute('aria-expanded','false');
+  toggleList.setAttribute('aria-expanded',String(listOpen));
   title.after(toggleList);
   for(const folder of [true,false]){
    const list=c.filter(v=>(v.kind==='folder')===folder);if(!list.length)continue;
@@ -91,15 +94,20 @@ function read(n:CelestialNode){
   }
   if(!c.length)view.append(el('p',tr('Questa cartella è vuota.'),'notice'));
  }
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+ if(!updating&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
   reader.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'});
- view.scrollTop=0;
+ view.scrollTop=scroll;
 }
 function select(id:string,remember=true){
  reading.shrink();
  lookup.close();closeModal();by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');
  if(remember&&current!==id)history.push(current);
- current=id;path.replaceChildren();reader.hidden=!id;window.document.body.classList.toggle('reading',!!id);
+ current=id;
+ showSelection(id,false);
+ scene.set(id,!!id);
+}
+function showSelection(id:string,updating:boolean){
+ path.replaceChildren();reader.hidden=!id;window.document.body.classList.toggle('reading',!!id);
  backButton.hidden=!id;
  if(id){
   const n=get(id);
@@ -107,9 +115,8 @@ function select(id:string,remember=true){
   for(const v of branch(id).filter(v=>v.kind!=='note')){
     path.append(icon('chevron'),button(v.title,'',()=>select(v.id),v.title));
   }
-  path.scrollLeft=path.scrollWidth;read(n);
+  path.scrollLeft=path.scrollWidth;read(n,updating);
  }
- scene.set(id,!!id)
 }
 function dataBlock(){
  const box=el('div'),summary=el('div','','summary');
@@ -130,6 +137,7 @@ function dataBlock(){
  return box;
 }
 const lookup=headerSearch(row);
+let refreshSummary:(()=>void)|undefined;
 function manageFolders(){
  lookup.close();reading.shrink();closeModal();
  by('prefs').hidden=true;by('tune').setAttribute('aria-expanded','false');
@@ -158,6 +166,7 @@ function open(){
    more();
    if(!list.length)results.append(el('p',tr('Nessun risultato. Prova con un altro titolo.'),'notice'))
  };
+ refreshSummary=refresh;
  field.oninput=refresh;field.onkeydown=e=>{
   if(e.key==='Enter'||e.key==='ArrowDown'){
     const first=results.querySelector<HTMLButtonElement>('.row');e.preventDefault();
@@ -166,22 +175,49 @@ function open(){
  };
  refresh();dialog.querySelector('button')?.focus()
 }
-function mount(){
+function counts(){
+ by('info').replaceChildren();
+ window.document.body.classList.toggle('empty',!pages.length);
  if(!pages.length){
-   window.document.body.classList.add('empty');
    by('info').textContent=source.hiddenFolders.length?tr('Nessuna nota visibile'):tr('Nessuna nota Markdown');
    if(source.hiddenFolders.length)by('info').append(button(tr('Cartelle visibili'),'folder',manageFolders,tr('Cartelle visibili')));
  }
+ const info=by('info');
+ if(pages.length)for(const [num,title]of [[groups.length,groups.length===1?'cluster':tr('cluster')],[pages.length,pages.length===1?tr('nota'):tr('note')],[relations.length,relations.length===1?'link':tr('link')]] as const){
+  const item=el('span');item.append(el('strong',num.toLocaleString(language)),' '+title);info.append(item)
+ }
+}
+// Keep the canvas, search input, camera and the user's open panels mounted.
+function updateMap(){
+ const previous=get(current);
+ const oldGraph=graph,oldLinks=links.get(current);
+ const sameLinks=(id:string)=>{
+  const next=links.get(id);
+  return !!next&&oldLinks?.size===next.size&&[...next].every(key=>oldLinks.has(key)&&oldGraph.byId.get(key)?.path===get(key).path&&oldGraph.byId.get(key)?.title===get(key).title);
+ };
+ reloadModel();
+ pagesByPath.clear();
+ for(const n of pages)pagesByPath.set(n.path,n.id);
+ history=history.filter(id=>!id||graph.byId.has(id));
+ counts();
+ if(current){
+  const n=get(current);
+  if(!n){reading.shrink();current='';history=[];showSelection('',true);reader.replaceChildren()}
+  else if(n.kind!=='note'||!previous||n.path!==previous.path||n.title!==previous.title||n.mtime!==previous.mtime||n.bytes!==previous.bytes||
+    !sameLinks(n.id))showSelection(current,true);
+ }
+ scene.reload(current);
+ lookup.refresh();
+ refreshSummary?.();
+}
+function mount(){
+ counts();
  window.document.querySelector('canvas')!.onkeydown=e=>{if(e.key==='Enter'&&!zen){
    // WebKit can forward the default click to the newly focused close button.
    e.preventDefault();open();
   }};
 
  shade.onclick=e=>{if(e.target===shade)closeModal()};
- const info=by('info');
- if(pages.length)for(const [num,title]of [[groups.length,groups.length===1?'cluster':tr('cluster')],[pages.length,pages.length===1?tr('nota'):tr('note')],[relations.length,relations.length===1?'link':tr('link')]] as const){
-  const item=el('span');item.append(el('strong',num.toLocaleString(language)),' '+title);info.append(item)
- }
  const pause=button(tr('Pausa'),'pause',()=>{
   const stopped=scene.pause();syncFlight();pause.title=stopped?tr('Riprendi'):tr('Pausa');pause.replaceChildren(icon(stopped?'play':'pause'),el('span',pause.title));pause.setAttribute('aria-label',pause.title);pause.setAttribute('aria-pressed',String(stopped));
  },tr('Pausa'));
@@ -230,6 +266,7 @@ function mount(){
    if(action==='folders'){manageFolders();return}
    closeModal();reading.shrink();lookup.focus();
  };
+ if(live)source.update=updateMap;
  if(live)Object.defineProperty(source,'selected',{get:()=>current,configurable:true});
 }
 mount();

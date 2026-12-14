@@ -75,5 +75,5 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    if(isTarget(e.target,window.HTMLCanvasElement))e.stopPropagation();
  },true);
  window.document.addEventListener('focusin',e=>{if(visible()&&!box.contains(e.target as Node))close()});
- return {focus:()=>field.focus({preventScroll:true}),close,visible};
+ return {focus:()=>field.focus({preventScroll:true}),close,visible,refresh(){if(visible())update()}};
 }

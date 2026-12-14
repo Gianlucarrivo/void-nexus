@@ -10,7 +10,7 @@ test('Stelle ordinate per dimensione del file e limitate anche a zoom estremi',(
  assert.equal(pageWeight(1e9),1);
  for(const small of [true,false])for(const zoom of [.01,1,7,30])for(const n of [0,500,13000,1e9]){
   const radius=noteRadius(pageWeight(n),zoom,small);
-  assert(radius>=.8&&radius<=4.2);
+  assert(radius>=.8&&radius<=(small?1.75:2));
  }
 });
 test('Qualità crescente con tre livelli distinti',()=>{

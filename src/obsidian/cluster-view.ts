@@ -19,21 +19,18 @@ export class ClusterView extends ItemView {
  private adapter?:ObsidianAdapter;
  private frame?:HTMLIFrameElement;
  private stopInsets?:()=>void;
- private latest?:VaultSnapshot;
  private unsubscribe?:()=>void;
  private current?:VaultSnapshot;
  private activeSource?:Source;
  private pending?:ViewAction;
- private renamed=false;
  constructor(leaf:WorkspaceLeaf,private plugin:Plugin,private typeId:string,private saveHidden:(paths:string[])=>void){super(leaf)}
  getViewType(){return this.typeId}
  navigate(action:ViewAction){
    if(this.activeSource?.navigate)this.activeSource.navigate(action);
    else this.pending=action;
  }
- refreshAfterRename(){this.renamed=true}
  rebuild(){
-   const snapshot=this.latest??this.current;
+   const snapshot=this.current;
    if(snapshot&&this.adapter)this.mount(snapshot,this.adapter,this.activeSource?.selected);
  }
  getDisplayText(){return 'VOID Nexus · Cluster'}
@@ -46,10 +43,14 @@ export class ClusterView extends ItemView {
     const snapshot=await adapter.load();
     if(this.adapter!==adapter)return;
     this.unsubscribe=adapter.subscribe(next=>{
-      this.latest=next;
-      if(this.renamed){this.renamed=false;this.rebuild();return}
-      const button=this.frame?.contentDocument?.querySelector<HTMLButtonElement>('#refresh-map');
-      if(button)button.hidden=false;
+      if(this.adapter!==adapter||!this.activeSource)return;
+      this.current=next;
+      // The adapter already batches Vault and MetadataCache events. A snapshot
+      // arriving while the iframe loads is consumed by its first render.
+      const source=this.activeSource;
+      source.snapshot=next;
+      source.hiddenFolders=parseHidden(this.app.loadLocalStorage(HIDDEN_FOLDERS));
+      source.update?.();
     });
     this.mount(snapshot,adapter);
    }catch{
@@ -59,7 +60,6 @@ export class ClusterView extends ItemView {
    }
  }
  private mount(snapshot:VaultSnapshot,adapter:ObsidianAdapter,selected?:string){
-   this.latest=undefined;
    this.current=snapshot;
    const source:Source={
      hiddenFolders:parseHidden(this.app.loadLocalStorage(HIDDEN_FOLDERS)),
@@ -79,15 +79,10 @@ export class ClusterView extends ItemView {
    frame.classList.add('vn-cluster-frame');
    frame.onload=()=>{
      if(this.frame!==frame||this.adapter!==adapter||!frame.contentWindow||!frame.contentDocument)return;
-     const doc=frame.contentDocument;
      this.stopInsets?.();this.stopInsets=watchSafeArea(frame);
      frame.contentWindow.nexusSource=source;
      mountCluster(frame.contentWindow);
      if(this.pending){const action=this.pending;this.pending=undefined;source.navigate?.(action)}
-     const refresh=makeElement('button',doc);refresh.id='refresh-map';refresh.textContent=tr('Aggiorna mappa');
-     refresh.hidden=!this.latest;
-     refresh.onclick=()=>{if(this.latest&&this.adapter===adapter)this.mount(this.latest,adapter,source.selected)};
-     doc.body.append(refresh);
    };
    frame.srcdoc=__CLUSTER_HTML__;
    this.contentEl.replaceChildren(frame);
@@ -96,7 +91,7 @@ export class ClusterView extends ItemView {
    this.unsubscribe?.();this.unsubscribe=undefined;
    this.stopInsets?.();this.stopInsets=undefined;
    this.adapter?.dispose();this.adapter=undefined;
-   this.latest=undefined;this.current=undefined;this.activeSource=undefined;this.pending=undefined;this.renamed=false;
+   this.current=undefined;this.activeSource=undefined;this.pending=undefined;
    if(this.frame)this.frame.onload=null;
    this.frame=undefined;this.contentEl.replaceChildren();this.contentEl.removeClass('vn-cluster-host');
  }

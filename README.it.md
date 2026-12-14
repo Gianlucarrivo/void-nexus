@@ -18,10 +18,10 @@ Scegli **Apri VOID Nexus** nelle impostazioni del plugin o nella palette dei com
 - Seleziona il buco nero dalla vista generale per vedere le statistiche. Da un dettaglio, selezionalo per tornare al centro.
 - Tocca o fai clic in alto a destra per rivelare **Impostazioni** e premi di nuovo per aprire il pannello. Con la tastiera puoi usare Tab e Invio.
 - Dopo una rotazione la camera torna alla vista standard dopo 5 secondi di inattività. Puoi cambiare il tempo o disattivare il rientro in **Navigazione**.
-- In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Puoi regolare la luminosità dei collegamenti e la velocità dei rocket separatamente. La velocità va dal 5% al 60% e il valore iniziale è 25%.
+- In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Al primo avvio trovi **Orizzonte** e **Grafite**. Gli aggiornamenti conservano le scelte salvate. La palette **Grafite** abbina il cielo nero carbone e le stelle neutre a un disco bianco caldo con bordi ambrati in tutti e cinque gli aspetti. Puoi regolare la luminosità dei collegamenti e la velocità dei rocket separatamente. La velocità va dal 5% al 60% e il valore iniziale è 25%.
 - **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
 
-La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile il gruppo si centra sullo schermo. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa si adatta allo spazio libero sopra il pannello.
+La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sottocartelle. Su mobile le sottocartelle si aprono con l’elenco visibile. Tocca il titolo in basso per aprire o richiudere l’elenco. La mappa si adatta allo spazio libero sopra il pannello.
 
 Quando leggi una nota, puoi seguire i rimandi nel testo o scegliere una voce in **Collegamenti**. Le stelle mantengono le loro posizioni. Le linee e i rocket ricompaiono quando torni a una cartella o alla panoramica.
 
@@ -41,7 +41,7 @@ Richiede Obsidian 1.8.0 o successivo. Scarica `main.js`, `manifest.json` e `styl
 
 ## Dati e compatibilità
 
-Per costruire la mappa del vault, Nexus percorre la struttura locale delle cartelle, incluse quelle vuote. Cluster indicizza i percorsi Markdown e i collegamenti ed esclude gli allegati. Le modifiche ordinarie aggiornano le voci interessate in memoria. Una rinomina o una modifica alle cartelle può ricostruire l’indice. Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
+Per costruire la mappa del vault, Nexus percorre la struttura locale delle cartelle, incluse quelle vuote. Cluster indicizza i percorsi Markdown e i collegamenti ed esclude gli allegati. Le modifiche ordinarie aggiornano le voci interessate in memoria. Una rinomina o una modifica alle cartelle può ricostruire l’indice. Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. La mappa segue automaticamente le modifiche a note, cartelle e collegamenti. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
 
 Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Dalla 0.8.8 Cluster salva le impostazioni grafiche sul dispositivo tramite le API di Obsidian, separatamente per ogni vault. Al primo avvio le preferenze condivise delle versioni precedenti non vengono importate e restano intatte. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
 

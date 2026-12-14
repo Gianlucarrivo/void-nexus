@@ -6,10 +6,11 @@ import {source} from './source';
 import {flightPath} from './flight';
 import {rockets} from './rockets';
 import {dust,emission} from './atmosphere';
-import {stars,roots,groups,children,get,relations,parent,graph} from './model';
-import {tau,clamp,glow,firmament,distant,halo} from './sky';
+import {stars,sectors,roots,groups,children,get,relations,parent,graph} from './model';
+import {tau,clamp,glow,stellarLight,firmament,distant,halo} from './sky';
 import type {CelestialNode,Vec3} from '../types';
 import {options as o,color,quality} from './options';
+import {diskPose} from './disk-pose';
 import {horizon,gpu} from './horizon';
 const canvas=window.document.querySelector('canvas')!,g=canvas.getContext('2d',{alpha:false})!;
 // Keep the full-resolution sky independent of live graph, jets and lens updates.
@@ -22,17 +23,29 @@ let farTime=-Infinity,farX=0,farY=0,farYaw=0,farTilt=0;
 const vaultName=window.document.getElementById('vault-name')!;
 vaultName.textContent=source.vaultName;
 const layer=window.document.getElementById('labels')!,tip=window.document.getElementById('tip')!;
-const ray=glow("231,240,255",true);
+function noteLights(){
+ const {accent,star}=color(),cool=o.tone?star:'#deefff';
+ return [cool,accent].map(hex=>[stellarLight(hex,false),stellarLight(hex,true)]);
+}
+let lights=noteLights(),lightPalette=color();
 let white=glow('193,219,255'),fire=glow('255,209,149');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let W=0,H=0,dpr=1,mobile=false,span=1,time=0,zoom=1,goal=1,yaw=0,tilt=0,still=false,zen=false,focus='',chosen='',hot='',panel=false,showLinks=true;
 let hitCore=[0,0,20],pointer=[-100,-100],last=0;
-const points=stars.map(s=>({...s,weight:pageWeight(s.v.bytes),x:0,y:0,k:0,depth:0,show:1,branchGain:1,nx:0,ny:0}));
-const index=new Map(points.map(p=>[p.v.id,p]));
-const edges=relations.map(e=>({a:index.get(e.source)!,b:index.get(e.target)!})).filter(e=>e.a&&e.b);
-const routes=rockets(edges);
-const sparse=clamp((590-points.length)/470);
-const population=Math.max(1,...roots.map(n=>n.totalNotes));
+function prepareScene(){
+ const points=stars.map(s=>({...s,weight:pageWeight(s.v.bytes),x:0,y:0,k:0,depth:0,show:1,branchGain:1,nx:0,ny:0}));
+ const index=new Map(points.map(p=>[p.v.id,p]));
+ const edges=relations.map(e=>({a:index.get(e.source)!,b:index.get(e.target)!})).filter(e=>e.a&&e.b);
+ const routes=rockets(edges);
+ const sparse=clamp((590-points.length)/470);
+ const population=Math.max(1,...roots.map(n=>n.totalNotes));
+ const visibleByGroup=new Map<string,typeof points>();
+ for(const p of points)for(const id of p.ancestry){
+  const bucket=visibleByGroup.get(id)??[];bucket.push(p);visibleByGroup.set(id,bucket)
+ }
+ return {points,index,edges,routes,sparse,population,visibleByGroup};
+}
+let {points,index,edges,routes,sparse,population,visibleByGroup}=prepareScene();
 const hubs=new Map<string,{x:number,y:number,z:number,r:number,a:number,light:number}>();
 let centerX=0,centerY=0,holeX=0,holeY=0,blackR=0,progress=0,started=false;
 const names=new Map<string,HTMLButtonElement>();
@@ -78,13 +91,15 @@ function labels(){
 function spot(tex:HTMLCanvasElement,x:number,y:number,s:number,a:number){
  g.globalAlpha=clamp(a);g.drawImage(tex,x-s,y-s,2*s,2*s);
 }
-function project(x:number,y:number,z:number,ax:number,ay:number):Vec3{
- const xx=x*Math.cos(ax)-z*Math.sin(ax),zz=x*Math.sin(ax)+z*Math.cos(ax);
- const yy=y*Math.cos(ay)-zz*Math.sin(ay);
- return [xx,yy,zz*Math.cos(ay)+y*Math.sin(ay)];
+// Rotate the same world as the central swarm. Keep the camera unrestricted
+// in yaw and limit only the distribution of stars along the orbital normal.
+let cy=1,sy=0,ct=1,st=0;
+function project(x:number,y:number,z:number):Vec3{
+ const xx=x*cy-z*sy,zz=x*sy+z*cy;
+ const yy=y*ct-zz*st,depth=zz*ct+y*st;
+ const k=1/(1-depth*.19);
+ return [extent*(mobile?.94:1.16)*xx*k,extent*(mobile?1.38:.97)*yy*k,depth];
 }
-const baseAngles=[-.16,3.43,1.49,4.42,2.44,.68,5.29];
-
 let zoomBase=1;
 type Flight={path:ReturnType<typeof flightPath>,clock:number,yaw:number,tilt:number,zoom:number,x:number,y:number,focus:string,chosen:string,zen:boolean};
 let flight:Flight|undefined;
@@ -99,10 +114,6 @@ function flightPose(f:Flight,dt:number){
 }
 let panX=0,panY=0,anchorX=0,anchorY=0,leftPanel=false;
 let extent=1;
-const visibleByGroup=new Map<string,typeof points>();
-for(const p of points)for(const id of p.ancestry){
- const bucket=visibleByGroup.get(id)??[];bucket.push(p);visibleByGroup.set(id,bucket)
-}
 function mean(bucket:typeof points,raw=false){
  let x=0,y=0;
  for(const p of bucket){x+=raw?p.nx:p.x;y+=raw?p.ny:p.y}
@@ -184,17 +195,18 @@ function rootPositions(rate:number){
  const local=previewBranch(id,rate);
  const preview=id&&!local?clusterOf(id):'';
 
- for(let i=0;i<roots.length;i++){
-  const n=roots[i],a=time*.034+(groups.length===7&&i<7?baseAngles[i]:-.17+i*tau/Math.max(groups.length,2));
-  const rad=(i<groups.length?1:.64)+.068*Math.sin(i*12.23+1);
-  const [x,y,z]=project(Math.cos(a)*rad,Math.sin(a)*rad,.23*Math.sin(a*2+1)+.14*Math.sin(i*9.15),yaw,tilt);
-  const k=3.9/(3.9-z),density=o.density*.01;
-  const radius=.71*(1-.065*sparse)*(groups.length===1?.43:1);
+ for(const n of roots){
+  const sector=sectors.get(n.id);
+  if(!sector)continue;
+  const a=sector.angle+time*.034;
+  const z=.075*Math.sin(a*2+1);
+  const [x,y]=project(Math.cos(a)*.74,Math.sin(a)*.74,z);
+  const density=o.density*.01;
   const before=hubs.get(n.id)?.light??1;
   const target=preview?(preview===n.id?1.72:.16):1;
   const light=before+(target-before)*rate;
   if(Math.abs(target-before)>.001)previewChanging=true;
-  hubs.set(n.id,{light,x:x*k*extent*(mobile?.94:1.13)*radius,y:y*k*extent*(mobile?1.46:.93)*radius,z,r:extent*(.045+.36*density+Math.sqrt(n.totalNotes/population)*.25+.055*sparse+(groups.length<=2?.29:0))*k,a});
+  hubs.set(n.id,{light,x,y,z,r:extent*(.14+.24*density+Math.sqrt(n.totalNotes/population)*.25),a});
  }
 }
 // Smoothly move stars around the horizon in projected world coordinates.
@@ -211,16 +223,28 @@ function deflection(r:number,z:number){
  const fade=clamp((4.45-r)/1.8);
  return 1+o.bend*.01*fade*fade*(3-2*fade)*(.58-.23*clamp(z,-1,1))/(r*r+.51);
 }
-function trails(cx:number,cy:number,R:number,opacity:number){
- g.save();g.translate(cx,cy);g.rotate(-.27+tilt*.3);
+function trails(cx:number,centerY:number,R:number,opacity:number){
+ g.save();g.translate(cx,centerY);
  for(let i=0;i<10;i++){
    const a=i*2.445+effectsTime*(.112+(i%5)*.021),rx=R*(1.54+i%3*.13),ry=R*(1.27+(i%4)*.085);
    const length=.28+(i%5)*.11;
+   // Each arc spans two basis vectors of a slightly inclined orbit.
+   // Their camera projection also lets the back of the arc turn over.
+   const inc=(i-4.5)*.064,ci=Math.cos(inc),si=Math.sin(inc);
+   const roll=-.27,cr=Math.cos(roll),sr=Math.sin(roll);
+   const ux=rx*cr,uy=rx*sr,vx=-ry*sr*ci,vy=ry*cr*ci,vz=ry*si;
+   const xx=ux*cy,xy=uy*ct-ux*sy*st;
+   const yx=vx*cy-vz*sy,yy=vy*ct-(vx*sy+vz*cy)*st;
+   const x=xx*Math.cos(a)+yx*Math.sin(a),y=xy*Math.cos(a)+yy*Math.sin(a);
+   let fromX=x,fromY=y;
    g.lineWidth=.68;g.strokeStyle=o.tone?(i%4?color().star:color().accent):i%4?'#deedff':'#ffe6c3';
    for(let j=0;j<20;j++){
-    g.globalAlpha=opacity*(1-j/20)**1.56*.67;g.beginPath();g.ellipse(0,0,rx,ry,0,a-length*(j+1)/20,a-length*j/20+.0002);g.stroke();
+    const t=a-length*(j+1)/20,u=Math.cos(t),v=Math.sin(t);
+    const toX=xx*u+yx*v,toY=xy*u+yy*v;
+    g.globalAlpha=opacity*(1-j/20)**1.56*.67;g.beginPath();
+    g.moveTo(fromX,fromY);g.lineTo(toX,toY);g.stroke();
+    fromX=toX;fromY=toY;
    }
-   const x=rx*Math.cos(a),y=ry*Math.sin(a);
    spot(i%4?white:fire,x,y,10,opacity*.62);
    g.fillStyle='white';g.globalAlpha=opacity*.92;g.beginPath();g.arc(x,y,1.12,0,tau);g.fill();
  }
@@ -242,19 +266,22 @@ function update(dt:number){
  const rate=reduced.matches||!started?1:1-Math.exp(-dt*6.6),lerp=(a:number,b:number)=>a+(b-a)*rate;
  extent=Math.min(mobile?W*.347:W*.25,H*(mobile?.25:.35));
  const visit=flight&&flightPose(flight,reduced.matches?0:dt);
+ cy=Math.cos(yaw);sy=Math.sin(yaw);ct=Math.cos(tilt);st=Math.sin(tilt);
  rootPositions(reduced.matches?1:1-Math.exp(-dt*9));
  const R=Math.max(9,extent*(mobile?.146:.131))*o.radius*.01;
  progress=lerp(progress,focus?1:0);
  const selected=index.get(chosen);
  const reading=!!chosen&&!zen&&window.document.body.classList.contains('expanded');
  const candidates=focus?visibleByGroup.get(focus)??[]:points;
+ const spread=o.density*.01;
  for(const p of points){
    const h=hubs.get(p.root)!;
-   const [x,y,z]=project(...p.pos,yaw+time*.094+h.a*.7,tilt+.35*Math.sin(h.a+time*.072));
-   const k=3.4/(3.4-z*.57-h.z);
-   const ax=h.x+x*h.r*k,ay=h.y+y*h.r*k*(mobile?1.22:1);
-   const d=deflection(Math.hypot(ax,ay)/R,z*.62+h.z);
-   p.depth=k;p.branchGain=branchGain(p.ancestry);
+   const wave=Math.sin(p.phase+time*.095);
+   const azimuth=h.a+p.offset*(1+.58*(spread-1))+.025*wave;
+   const radius=.73+spread*((p.radial-.5)*.96+.04*Math.sin(azimuth*3+time*.04)+.02*wave);
+   const [ax,ay,z]=project(Math.cos(azimuth)*radius,Math.sin(azimuth)*radius,h.z+p.z+.018*wave);
+   const d=deflection(Math.hypot(ax,ay)/R,z);
+   p.depth=1/(1-z*.19);p.branchGain=branchGain(p.ancestry);
    [p.nx,p.ny]=clearCore(ax*d,ay*d,R*1.45+6,p.phase);
    const active=p.ancestry.includes(focus);
    p.show=lerp(p.show,reading?.90:!focus||p===selected?1:active?(chosen?.30:1):o.dim*.01);
@@ -367,7 +394,6 @@ function cosmos(g:CanvasRenderingContext2D){
   g.drawImage(farLayer,(refresh?0:shiftX)-20,(refresh?0:shiftY)-20,farLayer.width/dpr,farLayer.height/dpr);
  }
  const size=extent*.14*zoom;
- const cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
  const scale=clamp(Math.sqrt(zoom),.8,1.6);
  const count=Math.min(orbits.length,Math.round(orbits.length*o.swarm/170*quality().particles));
  for(let i=0;i<count;i++){
@@ -387,17 +413,14 @@ function draw(){
     Math.abs(progress-skyProgress)>.015||previewChanging){
   skyTime=effectsTime;skyX=centerX;skyY=centerY;skyZoom=zoom;skyYaw=yaw;skyTilt=tilt;skyProgress=progress;
   skyContext.globalAlpha=1;cosmos(skyContext);skyContext.globalAlpha=1;
-  dust(skyContext,hubs,centerX,centerY,zoom,effectsTime,sparse,progress,focus,white);
+  dust(skyContext,hubs,centerX,centerY,zoom,effectsTime,sparse,progress,focus);
  }
  g.drawImage(skyLayer,0,0,skyLayer.width/dpr,skyLayer.height/dpr);
- emission(g,centerX,centerY,blackR,effectsTime,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56);
+ const pose=diskPose(o.theme,o.tilt,yaw+(holeX/W-.5)*.56,tilt+(holeY/H-.5)*.24,time*.034);
+ emission(g,centerX,centerY,blackR,effectsTime,pose);
  trails(centerX,centerY,span,1-progress*.88);
- g.globalCompositeOperation='lighter';
- if(!focus)for(const v of groups){
-   const p=hubs.get(v.id)!;spot(white,centerX+p.x*zoom,centerY+p.y*zoom,p.r*zoom*1.36,.041*p.light);
- }
  g.globalCompositeOperation='source-over';g.globalAlpha=1;
- horizon(g,holeX,holeY,blackR,effectsTime,tilt+(holeY/H-.5)*.24,yaw+(holeX/W-.5)*.56,0,lensTarget);
+ horizon(g,holeX,holeY,blackR,effectsTime,pose,lensTarget);
  g.globalCompositeOperation='lighter';
  const target=chosen&&!zen&&window.document.body.classList.contains('expanded')?'':chosen;
  function segment(a:typeof points[number],b:typeof points[number]){
@@ -441,19 +464,17 @@ function draw(){
        g.lineWidth=.83;g.stroke();
      }
    }
-   routes.draw(g,rocketTime,focus,chosen,o.meteors,o.tone?color().jet:color().star,white,mobile);
+   routes.draw(g,rocketTime,focus,chosen,o.meteors,o.tone&&!color().graphite?color().jet:color().star,white,mobile);
    g.restore();
  }
  for(const p of points){
    if(p.x<-14||p.y<-14||p.x>W+14||p.y>H+14||Math.hypot(p.x-holeX,p.y-holeY)<blackR*.98)continue;
    const light=p.v.id===target,gain=p.branchGain===1?hubs.get(p.root)!.light:p.branchGain,boost=Math.max(0,gain-1);
    const base=p.show*(light?1:target?.45:1);
-   const a=(base*Math.min(1,gain)+boost*(1.9-base))*(.78+.18*Math.sin(p.phase+effectsTime*1.87));
+   const a=p.depth*(base*Math.min(1,gain)+boost*(1.9-base))*(.78+.18*Math.sin(p.phase+effectsTime*1.87));
    const s=p.k, gold=light||p.phase<.64;
-   spot(gold?fire:white,p.x,p.y,s*(light?8:6.25)*(1+.55*boost),clamp(a*(.52+.14*p.depth)));
-   if((p.weight>.82-sparse*.09||light)&&s>1)spot(ray,p.x,p.y,s*(5.25+sparse*2.7),clamp(a*.67));
-   g.globalAlpha=clamp(a*(1.1+p.lum*.46));g.fillStyle=gold?color().accent:o.tone?color().star:'#ecf6ff';
-   g.beginPath();g.arc(p.x,p.y,s,0,tau);g.fill();
+   const bright=light||p.weight>.62||boost>.35;
+   spot(lights[gold?1:0][bright?1:0],p.x,p.y,s*8,a*(1.17+p.lum*.46));
    if(p.v.id===chosen||p.v.id===hot){g.strokeStyle=color().accent;g.lineWidth=1;g.beginPath();g.arc(p.x,p.y,9,0,tau);g.stroke()}
  }
  g.globalAlpha=1;g.globalCompositeOperation='source-over';
@@ -485,23 +506,41 @@ function placeNames(){
    const endY=sheet?bottomEdge-6:H-16;
    if(x<startX-10||x>endX+10||y<startY-16||y>endY+10){e.hidden=true;continue}
    const [w,ht]=labelSizes.get(e)!;
-   const dir=x-w-8<startX+margin?1:x+w+8>endX-margin?-1:x<centerX?-1:1;
+   let dir=x-w-8<startX+margin?1:x+w+8>endX-margin?-1:x<centerX?-1:1;
    const gap=mobile?14:8;
    let dx=clamp(x+(dir<0?-w-gap:gap),startX+margin,endX-w-margin);
    let dy=clamp(y-ht*.5-5,startY,endY-ht-5);
    // A wrapped label may be wider than half the available map. Keep
    // the selected star and its hit target clear even on a narrow phone.
-   const beside=!mobile||x<dx-12||x>dx+w+12;
-   if(!beside)dx=clamp(x-w*.5,startX+margin,endX-w-margin);
-   const fits=(pY:number)=>(beside||y<pY-12||y>pY+ht+12)&&pY>=startY&&pY+ht<endY&&Math.hypot(clamp(holeX,dx,dx+w)-holeX,clamp(holeY,pY,pY+ht)-holeY)>blackR*1.32&&avoid.every(([l,t,r,b])=>dx>r+6||dx+w<l-6||pY>b+3||pY+ht<t-3);
+   if(mobile&&x>=dx-12&&x<=dx+w+12)dx=clamp(x-w*.5,startX+margin,endX-w-margin);
+   const fits=(pY:number)=>
+    (!mobile||x<dx-12||x>dx+w+12||y<pY-12||y>pY+ht+12)&&
+    pY>=startY&&pY+ht<endY&&
+    Math.hypot(clamp(holeX,dx,dx+w)-holeX,clamp(holeY,pY,pY+ht)-holeY)>blackR*1.32&&
+    avoid.every(([l,t,r,b])=>dx>r+6||dx+w<l-6||pY>b+3||pY+ht<t-3);
    if(!fits(dy)){
-    const test=[y-ht-14,y+14,dy-ht-8,dy+ht+8,dy-ht*2-12,dy+ht*2+12].find(fits);
+    const rows=[y-ht-14,y+14,dy-ht-8,dy+ht+8,dy-ht*2-12,dy+ht*2+12];
+    let test=rows.find(fits);
+    if(test===undefined&&!p&&avoid.length<=24){
+     // Use actual free edges around the marker when adjacent short arcs
+     // compete for a label. Try both sides, then above and below.
+     const candidates=[dx,x+(dir>0?-w-gap:gap),x-w*.5];
+     for(const left of candidates){
+      dx=clamp(left,startX+margin,endX-w-margin);
+      const positions=[dy,...rows,...avoid.flatMap(([,t,,b])=>[t-ht-5,b+5])];
+      test=positions.filter(v=>Math.abs(v-dy)<ht*3.5&&fits(v))
+       .sort((a,b)=>Math.abs(a-dy)-Math.abs(b-dy))[0];
+      if(test!==undefined){dir=dx+w*.5<x?-1:1;break}
+     }
+    }
     if(test===undefined){e.hidden=true;continue}dy=test;
    }
    if(e.hidden)e.hidden=false;
    avoid.push([dx,dy,dx+w,dy+ht]);e.style.transform='translate3d('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px,0)';
    e.classList.toggle('picked',id===chosen||id===focus);e.classList.toggle('west',dir<0);
-   if(!p&&(x<dx||x>dx+w||y<dy||y>dy+ht)){g.globalAlpha=opacity;g.fillStyle=color().accent;g.beginPath();g.arc(x,y,2,0,tau);g.fill();g.strokeStyle=color().accent;g.lineWidth=.8;g.beginPath();g.arc(x,y,5,0,tau);g.stroke();g.globalAlpha=1}
+   // A group's projected centre can cross the horizon during a turn.
+   // Fade just the marker there, keeping its label clickable.
+   if(!p&&(x<dx||x>dx+w||y<dy||y>dy+ht)){g.globalAlpha=opacity*clamp((Math.hypot(x-holeX,y-holeY)-blackR*1.18-5)/10);g.fillStyle=color().accent;g.beginPath();g.arc(x,y,2,0,tau);g.fill();g.strokeStyle=color().accent;g.lineWidth=.8;g.beginPath();g.arc(x,y,5,0,tau);g.stroke();g.globalAlpha=1}
  }
 }
 function nearest(x:number,y:number){
@@ -592,6 +631,21 @@ canvas.onwheel=e=>{e.preventDefault();scene.zoom(Math.exp(-clamp(e.deltaY,-150,1
 function layout(){measurePanel();wake()}
 export const scene={
  layout(){layout();startTravel()},
+ reload(id:string){
+  const old=index;
+  ({points,index,edges,routes,sparse,population,visibleByGroup}=prepareScene());
+  for(const p of points)p.show=old.get(p.v.id)?.show??1;
+  hubs.clear();branchLight.clear();peers.clear();branchTarget='';hovered=null;
+  const page=id&&get(id).kind==='note'?id:'';
+  const folder=page?parent(get(page)):id;
+  panel=!!id;
+  if(flight){flight.focus=folder;flight.chosen=page}
+  else{
+   if(!id&&(focus||chosen)){goal=zoomBase=1;panX=panY=0;startTravel()}
+   chosen=page;focus=folder;
+  }
+  skyTime=-Infinity;orient();labels();wake();
+ },
  start(select:typeof act,reset:typeof home,zenToggle:typeof toggle,stats:typeof summary){
   if(location.search.includes('inspect=1'))Object.assign(window,{clusterProbe:()=>scene.inspect()});
   const observer=new ResizeObserver(layout);
@@ -615,6 +669,7 @@ export const scene={
     skyTime=farTime=-Infinity;
     if(started&&dpr!==Math.min(devicePixelRatio||1,quality().resolution))resize();
     white=glow(color().cloud);const rgb=color().accent.match(/[0-9a-f]{2}/gi)!.map(s=>parseInt(s,16)).join(',');
+    if(lightPalette!==color()){lightPalette=color();lights=noteLights()}
     fire=glow(rgb);wake()
  },
  inspect(){

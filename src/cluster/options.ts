@@ -4,10 +4,10 @@ import {makeElement,makeSvg} from '../dom';
 import {source} from './source';
 import {qualityProfiles} from './render-profile';
 import {drawParts,icon} from '../icons';
-import {aspects,tones,palette} from './colors';
+import {aspects,tones,palette,graphiteTone} from './colors';
 const delays=[0,1,3,5,10,15,30];
 const returnTimes=[0,3,5,10,15,30,60];
-const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:0,brightness:100,clouds:100,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
+const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:graphiteTone,brightness:100,clouds:100,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
 const limits=[
  ['density',tr('Dispersione delle note'),40,160,'%'],['scale',tr('Zoom alla selezione'),120,260,'%'],['dim',tr('Luce degli altri cluster'),0,50,'%'],
  ['velocity',tr('Velocità orbitale'),0,250,'%'],['lines',tr('Luminosità dei collegamenti'),0,180,'%'],
@@ -128,16 +128,17 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  const swatches=makeElement('div');swatches.className='swatches';
  swatches.setAttribute('role','group');swatches.setAttribute('aria-label','Palette');body.append(swatches);
  tones.forEach((v,i)=>{
-   const b=makeElement('button');b.title=i?v.title+' · '+v.name:v.title;b.setAttribute('aria-label',v.name);
+   const b=makeElement('button');b.title=i&&v.title!==v.name?v.title+' · '+v.name:v.title;b.setAttribute('aria-label',v.name);
    b.onclick=()=>{options.tone=i;update()};swatches.append(b);
+   if(palette(0,i).graphite)b.classList.add('graphite');
    b.append(makeElement('i'),window.document.createTextNode(v.title));
    controls.push(()=>{
      b.setAttribute('aria-pressed',String(options.tone===i));
      const p=palette(options.theme,i);
-     b.style.setProperty('--chip','linear-gradient(112deg,'+p.sky+' 0 34%,'+p.chip+' 35% 64%,'+(options.theme===2?p.jet:p.rim)+' 65%)');
+     b.style.setProperty('--chip','linear-gradient(112deg,'+p.sky+' 0 34%,'+p.chip+' 35% 64%,'+(p.graphite?p.star:options.theme===2?p.jet:p.rim)+' 65%)');
    });
  });
- controls.push(()=>{current.textContent=options.tone?tones[options.tone].title+' · '+tones[options.tone].name:aspects[options.theme].name});
+ controls.push(()=>{current.textContent=options.tone?swatches.children[options.tone].getAttribute('title'):aspects[options.theme].name});
  section(tr('Sorvolo'));
  const flight=makeElement('div');flight.className='flight';
  const idle=makeElement('select');idle.id='idle';idle.setAttribute('aria-label',tr('Avvio dopo inattività'));

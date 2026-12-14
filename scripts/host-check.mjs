@@ -63,7 +63,8 @@ try{
  assert.equal(await frame.locator('#find').getAttribute('placeholder'),it?'Cerca note e cartelle':'Search notes and folders');
  assert.equal(await frame.locator('#tune').getAttribute('aria-label'),it?'Impostazioni':'Settings');
  assert.equal(await frame.locator('#opt-rocketSpeed').getAttribute('aria-label'),it?'Velocità Rocket':'Rocket speed');
- assert.equal(await frame.locator('#prefs .themes button').first().getAttribute('title'),it?'Orizzonte':'Horizon');
+ assert.equal(await frame.locator('#prefs .themes button[aria-pressed=true]').getAttribute('title'),it?'Orizzonte':'Horizon');
+ assert.equal(await frame.locator('#prefs .swatches button[aria-pressed=true]').getAttribute('aria-label'),it?'Grafite':'Graphite');
  assert.equal(await frame.locator('#info span').last().textContent(),'1 link');
  console.log('Language',appLanguage,'→',expected,engine.name());
  assert(await p.evaluate(()=>factories.html>2 && factories.svg>2),'Use the native HTML and SVG helpers');
@@ -132,9 +133,23 @@ try{
  await frame.locator('article').getByText('Due',{exact:true}).waitFor();
  await frame.locator('#reader .row.note').click();
  await frame.locator('article strong').waitFor();
+ await frame.locator('#expand').click();
+ await p.evaluate(()=>{window.originalMap=document.querySelector('iframe').contentDocument.querySelector('canvas')});
  await p.evaluate(()=>{const f=host.store.get('Ricerca/Uno.md');f.text='Modificato';f.stat.mtime++;host.vault.trigger('modify',f)});
- await frame.getByText(it?'Aggiorna mappa':'Refresh map',{exact:true}).click({timeout:5500});
+
  await frame.locator('article').getByText('Modificato').waitFor({timeout:5000});
+ assert.equal(await frame.locator('#refresh-map').count(),0);
+ assert.equal(await frame.locator('#expand').getAttribute('aria-expanded'),'true');
+ await frame.locator('#expand').click();
+ await frame.locator('#find').fill('Nuova');
+ await p.evaluate(()=>{const f=new mock.TFile('Ricerca/Nuova.md','Fresh');host.store.set(f.path,f);host.vault.trigger('create',f)});
+ await frame.locator('#matches .row.note').getByText('Nuova',{exact:false}).first().waitFor({timeout:4000});
+ await p.evaluate(()=>{const f=host.store.get('Ricerca/Nuova.md');host.store.delete(f.path);host.vault.trigger('delete',f)});
+ await frame.locator('#matches .row.note').waitFor({state:'detached',timeout:4000});
+ assert.equal(await frame.locator('#find').inputValue(),'Nuova');
+ assert(await p.evaluate(()=>window.originalMap===document.querySelector('iframe').contentDocument.querySelector('canvas')));
+ await p.keyboard.press('Escape');
+
  assert.equal(await frame.locator('#return-delay').inputValue(),'15');
  await p.evaluate(()=>commands.folders.callback());
  const branch=frame.locator('[data-path="Ricerca/Sezione"]'), root=frame.locator('[data-path="Ricerca"]');
@@ -166,7 +181,22 @@ try{
  await frame.locator('#info strong').nth(1).getByText('3',{exact:true}).waitFor({state:'attached'});
  assert.deepEqual(await frame.locator('#info strong').allTextContents(),['1','3','1']);
  assert.equal(await frame.locator('#return-delay').inputValue(),'15');
- console.log('Folder selection, hidden links, rename, empty view and reset OK');
+ await frame.locator('#find').fill('Tre');
+ await frame.locator('#find').press('Enter');
+ await frame.locator('#reader article').getByText('Tre',{exact:true}).waitFor();
+ await p.evaluate(()=>{
+  const f=host.store.get('Ricerca/Tre.md');
+  host.cache.resolvedLinks[f.path]={'Ricerca/Uno.md':1};
+  host.cache.trigger('resolve',f);
+ });
+ await frame.locator('#reader .row.note').filter({hasText:'Uno'}).waitFor();
+ await p.evaluate(()=>{
+  const f=host.store.get('Ricerca/Tre.md');
+  host.store.delete(f.path);host.vault.trigger('delete',f);
+ });
+ await frame.locator('#reader').waitFor({state:'hidden'});
+ assert.equal(await frame.locator('#info strong').nth(1).textContent(),'2');
+ console.log('Live edits, search, link resolution, deletion, hidden folders, rename and reset OK');
  await p.evaluate(()=>closePlugin());
  assert.deepEqual(await p.evaluate(()=>[host.savedSnapshots.length,host.vault.count(),host.cache.count(),document.querySelectorAll('iframe').length]),[0,0,0,0]);
  await p.evaluate(()=>{

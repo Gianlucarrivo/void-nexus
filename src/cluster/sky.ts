@@ -57,7 +57,7 @@ export function firmament(theme:number,tone:number,brightness:number,clouds:numb
  if(key===last)return output.canvas;
  const fields=skies.get(theme)??generate(theme),pixels=frame.data;
  const power=brightness/100,amount=clouds/100;
- const {mist:[r,g,b],haze:[a,c,d]}=palette(theme,tone);
+ const {graphite,mist:[r,g,b],haze:[a,c,d]}=palette(theme,tone);
  // Shift the visibility threshold of the faint, broad outskirts first.
  const coverage=Float32Array.from({length:256},(_,value)=>{
    if(!amount||!value)return 0;
@@ -67,7 +67,11 @@ export function firmament(theme:number,tone:number,brightness:number,clouds:numb
  for(let i=0;i<fields.length;i+=4){
    const R=fields[i],G=fields[i+1],B=fields[i+2],base=fields[i+3];
    const peak=Math.max(R,G,B),k=coverage[peak];
-   if(tone){
+   if(graphite){
+    const fog=(.65*peak+.35*(R+G+B)/3)*k;
+    const value=(base*.52+fog*(r*1.35+.24*clamp((peak-9)/54)))*power;
+    pixels[i]=pixels[i+1]=pixels[i+2]=value;
+   }else if(tone){
     const fog=(.65*peak+.35*(R+G+B)/3)*k;
     // Dim interstellar haze and bright filaments occupy different parts of the sky.
     const warm=clamp((peak-9)/50+.12+(R-G)*.004,0,.78);
@@ -80,11 +84,28 @@ export function firmament(theme:number,tone:number,brightness:number,clouds:numb
  }
  output.putImageData(frame,0,0);last=key;return output.canvas;
 }
-export function glow(rgb:string,ray=false){
+export function glow(rgb:string){
  const g=surface(96),gr=g.createRadialGradient(48,48,0,48,48,48);
  for(const [x,a]of [[0,1],[.046,1],[.10,.8],[.18,.38],[.35,.14],[.66,.033],[1,0]])gr.addColorStop(x,'rgba('+rgb+','+a+')');
  g.fillStyle=gr;g.fillRect(0,0,96,96);
- if(ray){g.fillStyle='rgba(255,255,255,.94)';g.beginPath();g.moveTo(48,7);for(let i=0;i<4;i++){const a=i*Math.PI/2;g.lineTo(48+2*Math.cos(a)-2*Math.sin(a),48+2*Math.sin(a)+2*Math.cos(a));g.lineTo(48+41*Math.cos(a),48+41*Math.sin(a))}g.closePath();g.fill()}
+ return g.canvas;
+}
+// Bake the white peak, tinted falloff and tapered diffraction spikes once
+// per colour. Each note then costs a single sprite, even at maximum zoom.
+export function stellarLight(hex:string,bright:boolean){
+ const g=surface(96),pixels=g.createImageData(96,96);
+ const rgb=hex.match(/[0-9a-f]{2}/gi)!.map(v=>parseInt(v,16));
+ for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+  const u=(x-47.5)/6,v=(y-47.5)/6,r2=u*u+v*v;
+  const core=1.38*Math.exp(-(bright?2.75:1.85)*r2);
+  const haze=.31*Math.exp(-r2*.32)+.105*Math.exp(-r2*.073);
+  const rays=bright ? .52*Math.exp(-v*v*17-u*u*.063)+.39*Math.exp(-u*u*17-v*v*.10) : 0;
+  const light=core+haze+rays,white=Math.min(1,core+rays*.6);
+  const i=4*(96*y+x);
+  for(let c=0;c<3;c++)pixels.data[i+c]=rgb[c]+(255-rgb[c])*white;
+  pixels.data[i+3]=255*Math.min(1,light)*clamp((64-r2)/16);
+ }
+ g.putImageData(pixels,0,0);
  return g.canvas;
 }
 const rand=seed(581);

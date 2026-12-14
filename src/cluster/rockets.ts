@@ -27,9 +27,9 @@ export function rockets(edges:Edge[]){
      const x=a.x+dx*t,y=a.y+dy*t;
      flights.push({from:a.v.id,to:b.v.id,rootA:a.root,rootB:b.root,t,x,y});
      if(d<1)continue;
-     const len=Math.min(t,.10,(mobile?8:12)/d),energy=clamp(Math.min(t,1-t)*9)*clamp(d/24)*Math.min(1,a.branchGain??1,b.branchGain??1);
+     const len=Math.min(t,.28,(mobile?22:32)/d),energy=clamp(Math.min(t,1-t)*9)*clamp(d/24)*Math.min(1,a.branchGain??1,b.branchGain??1);
      const tail=g.createLinearGradient(x-dx*len,y-dy*len,x,y);
-     tail.addColorStop(0,ink+'00');tail.addColorStop(.55,ink+'50');tail.addColorStop(1,ink+'bf');
+     tail.addColorStop(0,ink+'00');tail.addColorStop(.43,ink+'3d');tail.addColorStop(.82,ink+'8f');tail.addColorStop(1,ink+'eb');
      g.strokeStyle=tail;g.lineWidth=mobile?.73:.88;g.globalAlpha=energy*.78;
      g.beginPath();g.moveTo(x-dx*len,y-dy*len);g.lineTo(x,y);g.stroke();
      g.globalAlpha=energy*.48;g.drawImage(halo,x-6,y-6,12,12);

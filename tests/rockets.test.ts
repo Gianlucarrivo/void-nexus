@@ -23,7 +23,7 @@ test('Rocket · traversata quattro volte più rapida su ciascuna corsia',()=>{
   const {durations}=measure(300);
   for(const [i,t] of durations.entries())assert(Math.abs(t-(1.28+.18*i)/4)<1e-6,'Durata in secondi '+t);
 });
-test('Rocket · la coda disegnata è limitata a 12 px su desktop, 8 px su mobile e al 10% del tratto',()=>{
-  assert.equal(measure(500).length,12);assert.equal(measure(500,true).length,8);
-  assert.equal(measure(36).length.toFixed(1),'3.6');
+test('Rocket · la coda disegnata è limitata a 32 px su desktop, 22 px su mobile e al 28% del tratto',()=>{
+  assert.equal(measure(500).length,32);assert.equal(measure(500,true).length,22);
+  assert.equal(measure(36).length.toFixed(1),'10.1');
 });
