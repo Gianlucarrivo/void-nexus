@@ -1,41 +1,43 @@
 # VOID Nexus
 
-Esplora le cartelle di un vault Obsidian come gruppi di stelle. Ogni stella rappresenta una nota Markdown e la sua dimensione dipende dalla lunghezza della pagina. I collegamenti risolti tra le note diventano linee e scie luminose. L’interfaccia è in italiano.
+Open a folder of photography notes, pick a shot of the Milky Way, and follow its link to a star chart in Astronomy. In VOID Nexus you can make that whole trip without leaving the map.
 
-![Vista Cluster con sei cartelle e 180 note di esempio](./images/cluster.png)
+**[Watch the 28-second tour](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)** · [Download MP4](https://raw.githubusercontent.com/Gianlucarrivo/void-nexus/9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4) · [Guida in italiano](https://github.com/Gianlucarrivo/void-nexus/blob/main/README.it.md)
 
-## Inizia da Cluster
+[![Cluster walkthrough showing a folder, a linked note, search, theme controls and a flyover](./images/void-nexus-tour.webp)](https://cdn.jsdelivr.net/gh/Gianlucarrivo/void-nexus@9f08dc829d7a28002cb9e884100aac0760e038a5/images/void-nexus-tour.mp4)
 
-Apri la palette dei comandi e scegli **VOID Nexus → Apri Cluster**. Trascina per ruotare la galassia. Usa la rotella o due dita per lo zoom. Seleziona una cartella per inquadrarla e vederne il contenuto. Scegli una nota per leggerla, poi usa il pulsante di espansione per avere più spazio.
+The tour uses a sample vault with **180 notes and 585 links**. The interface is in Italian. The video has English captions and no audio.
 
-- **Cerca** trova titoli, alias e percorsi. Puoi attivare il campo anche con `/`.
-- Seleziona il buco nero dalla vista generale per vedere le statistiche. Da un dettaglio, selezionalo per tornare al centro.
-- Tocca o fai clic in alto a destra per rivelare **Impostazioni** e premi di nuovo per aprire il pannello. Con la tastiera puoi usare Tab e Invio.
-- Dopo una rotazione la camera torna alla vista standard dopo 5 secondi di inattività. Puoi cambiare il tempo o disattivare il rientro in **Navigazione**.
-- In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Puoi regolare la luminosità dei collegamenti e la velocità dei Rocket separatamente.
-- **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
+## Find your way around
 
-Il comando **Apri universo** offre una seconda vista, Orbite, con anelli per cartella, filtri e allegati. Le due viste hanno impostazioni separate.
+Open the command palette and choose **VOID Nexus → Apri Cluster**. Your top-level folders appear as clusters. Each star represents a Markdown note, and its size reflects the file size. Trails travel along links between notes.
 
-## Installazione
+- **Explore** by dragging to rotate and scrolling or pinching to zoom. Select a folder to bring it closer while the others fade.
+- **Read** by selecting a star. Expand the page for more room or choose a linked note to move to its cluster.
+- **Search** with `/` or the field at the top. Type part of a title, alias, or path.
+- **Return** by selecting the black hole. From the overview, select it again for note counts and the most connected pages.
 
-La [scheda della community](https://community.obsidian.md/plugins/void-nexus) contiene la versione pubblica e il rapporto dei controlli automatici.
+For a second view, choose **Apri universo**. Orbite arranges folders in concentric rings and lets you filter the map or include attachments.
 
-### Installazione manuale
+## Make the map yours
 
-Richiede Obsidian 1.8.0 o successivo. Scarica `main.js`, `manifest.json` e `styles.css` dalla [release](https://github.com/Gianlucarrivo/void-nexus/releases/latest). Copia i tre file in `.obsidian/plugins/void-nexus/` nel vault, adattando il percorso se hai personalizzato la cartella di configurazione. Riapri Obsidian e abilita VOID Nexus nei plugin della community.
+Click or tap the top-right corner once to reveal **Impostazioni**, then again to open it. Combine five black hole styles with ten color palettes. Adjust star density, cloud cover, orbital speed and the number and speed of the moving trails. You can hide the link lines and keep the trails.
 
-## Dati e compatibilità
+**Zen** hides the controls. **Sorvolo** starts a slow camera flyover after an idle period. Drag to take over at the current angle and zoom, or press `Esc` to exit. After a manual rotation the camera normally returns to the standard view after five seconds. Change the delay or turn it off under **Navigazione**.
 
-Per costruire la mappa, Cluster chiede a Obsidian l’elenco delle note Markdown e delle cartelle. Orbite elenca anche gli allegati per renderli disponibili nel filtro dedicato. In Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
+## Local data and compatibility
 
-Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Dalla 0.8.8 Cluster salva le impostazioni grafiche sul dispositivo tramite le API di Obsidian, separatamente per ogni vault. Al primo avvio le preferenze condivise delle versioni precedenti non vengono importate e restano intatte. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
+VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. Cluster uses Obsidian’s local index of folders, Markdown files and resolved links. It reads a note’s text when you select it and shows a basic Markdown preview. Select **Aggiorna mappa** to refresh the graph after a change.
 
-Il plugin funziona offline, senza account aggiuntivi, telemetria, pubblicità o servizi remoti. La lente completa richiede WebGL 2. In sua assenza Cluster usa una proiezione Canvas semplificata. La versione 0.8.9 è stata verificata in browser e con API Obsidian simulate. Le prestazioni su dispositivi mobili fisici e il comportamento nell’app nativa restano da verificare.
+Your notes stay unchanged. Orbite also lists attachments and can store file paths and identifiers in its settings. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
 
-## Sviluppo
+Requires Obsidian 1.8.0 or later. Cluster uses WebGL 2 for the full lens effect and falls back to a simpler Canvas view. The walkthrough and screenshots were captured with simulated Obsidian APIs using sample data. Mobile screenshots use a phone-sized viewport.
 
-Con Node.js 22 o successivo esegui i comandi seguenti dalla radice del repository.
+## Install and build
+
+Open [VOID Nexus in the community directory](https://community.obsidian.md/plugins/void-nexus). For manual installation, copy `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/Gianlucarrivo/void-nexus/releases/latest) into `.obsidian/plugins/void-nexus/` in your vault. Adjust the path if you use a custom configuration folder. Restart Obsidian and enable VOID Nexus in Community plugins.
+
+To build from source, use Node.js 22 or later from the repository root.
 
 ```sh
 npm ci
@@ -44,8 +46,8 @@ npm test
 npm run build
 ```
 
-I file da installare si trovano in `dist/void-nexus/`. Per controllare la stabilità dei getti di Quasar, installa i browser con `npx playwright install chromium webkit` ed esegui `npm run test:jet`.
+The plugin files are in `dist/void-nexus/`. To test the Quasar jets, run `npx playwright install chromium webkit` and then `npm run test:jet`.
 
-## Licenza
+## License
 
-Copyright © 2026 Gianluca Arrivo. VOID Nexus è distribuito con [GNU GPL versione 3](./LICENSE) (GPL-3.0-only). Three.js e OrbitControls sono inclusi con licenza MIT. Il testo della licenza MIT è incorporato in `main.js`. Vedi gli [avvisi di terze parti](./THIRD_PARTY_NOTICES.md).
+Copyright © 2026 Gianluca Arrivo. VOID Nexus is licensed under [GPL-3.0-only](./LICENSE). Three.js and OrbitControls are included under the MIT license. The MIT text is included in `main.js`. See [third-party notices](./THIRD_PARTY_NOTICES.md).
