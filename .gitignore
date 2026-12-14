@@ -1,0 +1,8 @@
+node_modules/
+.test-build/
+dist/
+prove3/
+.DS_Store
+*.log
+.obsidian/
+.env*

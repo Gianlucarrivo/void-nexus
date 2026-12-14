@@ -1,0 +1,94 @@
+import {palette} from './colors';
+export const tau=Math.PI*2;
+export function seed(n:number){return ()=>{n=Math.imul(n,1664525)+1013904223|0;return (n>>>0)/4294967296}}
+export const clamp=(v:number,a=0,b=1)=>Math.min(b,Math.max(a,v));
+function surface(w:number,h=w){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')!}
+const rng=seed(962331),noise=Float32Array.from({length:65536},rng);
+function at(x:number,y:number){return noise[(x&255)+((y&255)<<8)]}
+function n(x:number,y:number){
+ const i=Math.floor(x),j=Math.floor(y);x-=i;y-=j;x*=x*(3-2*x);y*=y*(3-2*y);
+ return (at(i,j)*(1-x)+at(i+1,j)*x)*(1-y)+(at(i,j+1)*(1-x)+at(i+1,j+1)*x)*y;
+}
+function fbm(x:number,y:number){
+ let s=0;for(let i=0,a=.53;i<8;i++,a*=.5){s+=a*n(x,y);const xx=x*1.72+y*1.15;y=y*1.72-x*1.15;x=xx}return s;
+}
+// Keep the expensive spatial fields independent of brightness, coverage and colour.
+const w=1320,h=820;
+const skies=new Map<number,Uint8ClampedArray>();
+function generate(theme:number){
+ const fields=new Uint8ClampedArray(w*h*4),r=seed(876005);
+ for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++){
+  const x=i/w-.5,y=j/h-.5,m=fbm(4*x+11.1+theme*3,5*y+12);
+  const a=fbm(x*14+m*1.9,10*y+7.5+m*1.7),d=y+x*1.05+(m-.5)*.51;
+  const t=r()*2.2+1.4+3.4*Math.exp(-12*(x*x+y*y));
+  let red=t,green=t+1,blue=t+3;
+  const rad=Math.hypot(x*1.6,y),phi=Math.atan2(y,x*1.6);
+  if(theme===0){
+   const b=(.18+Math.exp(-d*d*16))*Math.pow(clamp((a-.265)*1.75),2.6)*(16+38*m);
+   const amber=Math.exp(-((d-.18)**2)*37)*Math.max(0,m-.38)*a*35;
+   red+=b*.6+amber;green+=b*.84+amber*.62;blue+=b*1.23+amber*.35;
+  }else if(theme===1){
+   const u=x+.036*Math.sin(y*9+x*8)+.035*m;
+   const curtain=y+.21+.094*Math.sin(9*x+2*m)+.12*x+.10*(m-.5);
+   const rays=fbm(98*u,2*y+7);
+   const band=Math.exp(-Math.abs(curtain)*(curtain<0?8:33))*(.35+1.8*rays*rays)*(.5+m);
+   const sea=Math.exp(-((y-.31+x*.38+.21*(m-.5))**2)*18)*a*a;
+   red+=band*6+sea*17;green+=band*66+sea*44;blue+=band*46+sea*97+4;
+  }else if(theme===2){
+   const arms=.5+.5*Math.cos(phi*2+Math.log(.05+rad)*5+3.3*(m-.5));
+   const b=(.12+arms**3)*Math.max(0,a-.20)**2*165*Math.exp(-rad*1.72);
+   red+=b*(.46+.47*m)+a*4;green+=b*.33;blue+=b*1.43+m*13;
+  }else if(theme===3){
+   const b=Math.exp(-Math.abs(rad-.39-(m-.5)*.5)*11)*a*a*85;
+   red+=b+8*m;green+=b*.28;blue+=b*.12-1.6;
+  }else{
+   const b=1.7+Math.exp(-((y-x*.5+.13*m)**2)*75)*a**3*37;
+   red=t+b*.91;green=t+b;blue=t+b*1.2;
+  }
+  fields[k++]=red-t;fields[k++]=green-t-1;fields[k++]=blue-t-3;fields[k++]=t;
+ }
+ skies.set(theme,fields);return fields;
+}
+let last='',output:CanvasRenderingContext2D|undefined,frame:ImageData;
+export function firmament(theme:number,tone:number,brightness:number,clouds:number){
+ if(!output){output=surface(w,h);frame=output.createImageData(w,h)}
+ const key=theme+'-'+tone+'-'+brightness+'-'+clouds;
+ if(key===last)return output.canvas;
+ const fields=skies.get(theme)??generate(theme),pixels=frame.data;
+ const power=brightness/100,amount=clouds/100;
+ const {mist:[r,g,b],haze:[a,c,d]}=palette(theme,tone);
+ // Shift the visibility threshold of the faint, broad outskirts first.
+ const coverage=Float32Array.from({length:256},(_,value)=>{
+   if(!amount||!value)return 0;
+   return amount<1?Math.max(0,1-(1-amount)*20/value)*amount**.55
+     :1+(amount-1)*(.44+2.35/(1+value*.13));
+ });
+ for(let i=0;i<fields.length;i+=4){
+   const R=fields[i],G=fields[i+1],B=fields[i+2],base=fields[i+3];
+   const peak=Math.max(R,G,B),k=coverage[peak];
+   if(tone){
+    const fog=(.65*peak+.35*(R+G+B)/3)*k;
+    // Dim interstellar haze and bright filaments occupy different parts of the sky.
+    const warm=clamp((peak-9)/50+.12+(R-G)*.004,0,.78);
+    const cool=fog*(1-warm)*1.62,edge=fog*warm*1.1;
+    pixels[i]=(base+cool*r+edge*a)*power;pixels[i+1]=(base+1+cool*g+edge*c)*power;pixels[i+2]=(base+3+cool*b+edge*d)*power;
+   }else{
+    pixels[i]=(base+R*k)*power;pixels[i+1]=(base+1+G*k)*power;pixels[i+2]=(base+3+B*k)*power;
+   }
+   pixels[i+3]=255;
+ }
+ output.putImageData(frame,0,0);last=key;return output.canvas;
+}
+export function glow(rgb:string,ray=false){
+ const g=surface(96),gr=g.createRadialGradient(48,48,0,48,48,48);
+ for(const [x,a]of [[0,1],[.046,1],[.10,.8],[.18,.38],[.35,.14],[.66,.033],[1,0]])gr.addColorStop(x,'rgba('+rgb+','+a+')');
+ g.fillStyle=gr;g.fillRect(0,0,96,96);
+ if(ray){g.fillStyle='rgba(255,255,255,.94)';g.beginPath();g.moveTo(48,7);for(let i=0;i<4;i++){const a=i*Math.PI/2;g.lineTo(48+2*Math.cos(a)-2*Math.sin(a),48+2*Math.sin(a)+2*Math.cos(a));g.lineTo(48+41*Math.cos(a),48+41*Math.sin(a))}g.closePath();g.fill()}
+ return g.canvas;
+}
+const rand=seed(581);
+export const distant=Array.from({length:4700},()=>({u:rand(),v:rand(),z:rand(),a:rand()*tau,s:rand()**5}));
+export const halo=Array.from({length:5100},()=>{
+ const a=rand()*tau,r=1.08+rand()**1.65*5.25;
+ return {a,r,inc:Math.asin(2*rand()-1),axis:rand()*tau,s:rand()**4,phase:rand()*tau,lum:rand()};
+});
