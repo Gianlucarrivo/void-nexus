@@ -1,3 +1,4 @@
+import {folderControl} from './folder-panel';
 import {tr} from '../i18n';
 import {makeElement,makeSvg} from '../dom';
 import {source} from './source';
@@ -34,7 +35,7 @@ try{
 }
 export const quality=()=>qualityProfiles[options.quality];
 export const color=()=>palette(options.theme,options.tone);
-export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actions:HTMLElement,camera:HTMLElement){
+export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actions:HTMLElement,camera:HTMLElement,manageFolders:()=>void){
  const prefs=window.document.getElementById('prefs')!,trigger=window.document.getElementById('tune')!;
  trigger.append(icon('settings'));
  const set=(on:boolean)=>{
@@ -65,7 +66,7 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  const delay=makeElement('select');delay.id='return-delay';
  for(const n of returnTimes)delay.add(new Option(n?n+' s':tr('Disattivato'),String(n)));
  delay.onchange=()=>{options.returnDelay=Number(delay.value);update()};
- returnRow.append(delay);body.append(returnRow);
+ returnRow.append(delay);body.append(returnRow,folderControl(manageFolders));
  section(tr('Interfaccia'));
  const mode=makeElement('div');mode.id='mode';mode.setAttribute('role','group');mode.setAttribute('aria-label',tr('Interfaccia'));body.append(mode);
  const media=matchMedia('(prefers-color-scheme: dark)');

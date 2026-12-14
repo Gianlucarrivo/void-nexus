@@ -481,7 +481,7 @@ canvas.onpointermove=e=>{
  }
  if(zen||e.pointerType==='touch')return;
  pointer=[x,y];hot=nearest(x,y);canvas.style.cursor=hot?'pointer':'grab';
- tip.hidden=!hot;if(hot){tip.textContent=hot==='core'?(focus?tr('Torna all’universo'):tr('Riepilogo')):get(hot).title;tip.style.left=clamp(x+14,6,W-tip.offsetWidth-6)+'px';tip.style.top=Math.min(y+13,H-38)+'px'}
+ tip.hidden=!hot;if(hot){tip.textContent=hot==='core'?(focus?tr('Torna al centro'):tr('Riepilogo')):get(hot).title;tip.style.left=clamp(x+14,6,W-tip.offsetWidth-6)+'px';tip.style.top=Math.min(y+13,H-38)+'px'}
 };
 canvas.onpointerleave=()=>{hot='';tip.hidden=true};
 canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=true};

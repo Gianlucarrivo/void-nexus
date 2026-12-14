@@ -45,6 +45,7 @@ const paths:Record<string,Part[]> = {
  info:[["circle",{"cx":"12","cy":"12","r":"9"}],["path",{"d":"M10 11h2v6m-2 0h4M12 7h.01"}]],
  motion:[["path",{"d":"M2 8h6M2 16h6"}],["circle",{"cx":"15","cy":"12","r":"7"}]],
  reset:[["path",{"d":"M4 10a8.5 8.5 0 1 1 0 5M4 4v6h6"}]],
+ eyeoff:[["path",{"d":"M3 3l18 18M10 5.2c.65-.13 1.3-.2 2-.2 6 0 10 7 10 7s-1.1 2-3.1 3.8M6.5 6.5C3.6 8.6 2 12 2 12s4 7 10 7a10 10 0 0 0 5.5-1.5M10 10a3 3 0 0 0 4 4"}]],
  eye:[["path",{"d":"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
 };
 export function icon(name:string):SVGSVGElement {

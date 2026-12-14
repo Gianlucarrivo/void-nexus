@@ -10,18 +10,22 @@ The tour uses a sample vault with **180 notes and 585 links**. The video was rec
 
 ## Language
 
-VOID Nexus follows the language you choose in **Obsidian → Settings → General**. If you choose Italian, both views and the command palette use Italian. All other languages use English. The plugin leaves your note text, titles, folder names and metadata as written.
+VOID Nexus follows the language you choose in **Obsidian → Settings → General**. If you choose Italian, the map and command palette use Italian. All other languages use English. The plugin leaves your note text, titles, folder names and metadata as written.
 
 ## Find your way around
 
-Open the command palette and choose **VOID Nexus → Open Cluster**. Your top-level folders appear as clusters. Each star represents a Markdown note, and its size reflects the file size. Trails travel along links between notes.
+Choose **Open Void Nexus** in the plugin settings or command palette. The ribbon icon opens the same map. Your top-level folders appear as clusters. Each star represents a Markdown note, and its size reflects the file size. Trails travel along links between notes.
 
 - **Explore** by dragging to rotate and scrolling or pinching to zoom. Select a folder to bring it closer while the others fade.
 - **Read** by selecting a star. Expand the page for more room or choose a linked note to move to its cluster.
 - **Search** with `/` or the field at the top. Type part of a title, alias, or path.
 - **Return** by selecting the black hole. From the overview, select it again for note counts and the most connected pages.
 
-For a second view, choose **Open universe**. Orbits arranges folders in concentric rings and lets you filter the map or include attachments.
+## Choose visible folders
+
+Open **Settings → Visible folders** on the map or run **VOID Nexus → Visible folders** from the command palette. Search by folder name or path, toggle the eye for each folder and select **Apply**. Hiding a folder also hides its subfolders, notes and links from the graph, search and statistics. **Show all → Apply** restores every folder.
+
+These preferences are local to the vault on this device. They change what you see in Nexus. They do not restrict access to files or alter the vault. As of 0.9.0, Cluster replaces the old Orbits view, including in restored tabs.
 
 ## Make the map yours
 
@@ -33,7 +37,7 @@ Click or tap the top-right corner once to reveal **Settings**, then again to ope
 
 VOID Nexus runs offline. It has no telemetry, ads, or external account requirement. To draw the whole vault, Nexus traverses the local folder tree, including empty folders. Cluster indexes Markdown paths and resolved links. It skips attachments. Routine edits update the affected entries in memory. A folder change or rename can rebuild the tree. It reads a note’s text when you select it and shows a basic Markdown preview. Select **Refresh map** to refresh the graph after a change.
 
-Your notes stay unchanged. Orbits reuses the index for optional full-text search, which reads Markdown content. It also lists attachments and can store file paths and identifiers in its settings. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
+Your notes stay unchanged. Nexus stores hidden folder paths locally. Settings from previous versions are left in place. Since 0.8.8, Cluster saves visual preferences separately for each vault on the device. Earlier shared preferences remain untouched and are not imported automatically.
 
 Requires Obsidian 1.8.0 or later. Cluster uses WebGL 2 for the full lens effect and falls back to a simpler Canvas view. The walkthrough and screenshots were captured with simulated Obsidian APIs using sample data. Mobile screenshots use a phone-sized viewport.
 
@@ -54,10 +58,10 @@ The plugin files are in `dist/void-nexus/`. To test the Quasar jets, run `npx pl
 
 ## Verify a release
 
-Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.8.11`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
+Starting with 0.8.11, maintainers can run the manual workflow on a published tag with `gh workflow run attest.yml --ref 0.9.0`. It rebuilds the tagged code, runs the tests and compares all three files with the release before requesting GitHub attestations. It cannot publish a release or replace its files.
 
 To verify a downloaded file, run `gh attestation verify main.js --repo Gianlucarrivo/void-nexus`. Repeat for `styles.css` and `manifest.json`.
 
 ## License
 
-Copyright © 2026 Gianluca Arrivo. VOID Nexus is licensed under [GPL-3.0-only](./LICENSE). Three.js and OrbitControls are included under the MIT license. The MIT text is included in `main.js`. See [third-party notices](./THIRD_PARTY_NOTICES.md).
+Copyright © 2026 Gianluca Arrivo. VOID Nexus is licensed under [GPL-3.0-only](./LICENSE). The legacy Three.js and OrbitControls source dependencies are covered by the MIT license. See [third-party notices](./THIRD_PARTY_NOTICES.md).

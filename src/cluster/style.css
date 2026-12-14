@@ -265,3 +265,26 @@ header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge)
 [hidden],body.zen>:not(canvas){display:none}
 body.expanded>:is(header,#labels,#vault-name,#info,#path,#refresh-map,#tip){display:none}
 body.flying>:not(canvas){display:none}
+
+/* Folder visibility */
+#manage-folders{width:100%;margin:8px 0 0;padding:5px 0;border-top:1px solid var(--orbit);font-size:12px;min-height:36px;justify-content:flex-start}
+#manage-folders span{margin-left:auto;color:var(--dust);font-size:11px}
+#manage-folders svg{width:14px;height:14px}
+#dialog.folder-picker{width:min(430px,calc(100vw - 24px - var(--safe-left) - var(--safe-right)));max-height:min(72dvh,590px,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px));background:var(--surface)}
+.folder-picker>.notice{margin:12px 18px 0;line-height:1.45}
+.folder-picker .search{margin:12px 16px 0;min-height:34px;font-size:13px}
+#dialog .folder-rows{padding:8px 12px;min-height:44px}
+.folder-choice{display:grid;grid-template-columns:16px minmax(0,1fr) 21px;gap:10px;width:100%;padding:7px;min-height:38px;text-align:left;font-size:13px;line-height:1.35}
+.folder-choice>span{overflow-wrap:anywhere}
+.folder-choice small{display:block;color:var(--dust);font-size:11px;margin-top:1px}
+.folder-choice>svg,.folder-state{color:var(--dust);display:flex;align-items:center}
+.folder-choice[aria-pressed=true]:not(:hover){background:transparent}
+.folder-choice[aria-pressed=true] .folder-state{color:var(--horizon)}
+.folder-choice[aria-pressed=false]{color:var(--dust)}
+.folder-picker button:disabled{opacity:.42;cursor:default}
+.folder-footer{display:flex;align-items:center;padding:10px 16px;gap:10px;border-top:1px solid var(--orbit)}
+.folder-footer button{font-size:12px;min-height:32px;padding:0 6px}
+#show-folders{margin-right:auto;color:var(--dust);padding:0}
+#apply-folders{padding:0 13px;background:var(--horizon);color:var(--eclipse);font-weight:600}
+@media(pointer:coarse),(max-width:759px){.folder-choice,.folder-footer button,#manage-folders{min-height:42px}.folder-picker .search input{font-size:16px}.folder-footer{gap:6px;padding:8px 12px}}
+@media(max-height:460px){.folder-picker>.notice{display:none}#dialog.folder-picker{max-height:90dvh}.folder-footer{padding-block:4px}}

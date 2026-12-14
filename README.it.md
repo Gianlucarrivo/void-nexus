@@ -8,11 +8,11 @@ Esplora le cartelle di un vault Obsidian come gruppi di stelle. Ogni stella rapp
 
 ## Lingua
 
-VOID Nexus segue la lingua scelta in **Obsidian → Impostazioni → Generale**. Con Obsidian in italiano, entrambe le viste e i comandi restano in italiano. Per tutte le altre lingue si usa l’inglese. I testi delle note, i titoli, i nomi delle cartelle e i metadati restano nella lingua originale.
+VOID Nexus segue la lingua scelta in **Obsidian → Impostazioni → Generale**. Con Obsidian in italiano, la mappa e i comandi restano in italiano. Per tutte le altre lingue si usa l’inglese. I testi delle note, i titoli, i nomi delle cartelle e i metadati restano nella lingua originale.
 
 ## Inizia da Cluster
 
-Apri la palette dei comandi e scegli **VOID Nexus → Apri Cluster**. Trascina per ruotare la galassia. Usa la rotella o due dita per lo zoom. Seleziona una cartella per inquadrarla e vederne il contenuto. Scegli una nota per leggerla, poi usa il pulsante di espansione per avere più spazio.
+Scegli **Apri VOID Nexus** nelle impostazioni del plugin o nella palette dei comandi. Anche l’icona laterale apre Cluster. Trascina per ruotare la galassia. Usa la rotella o due dita per lo zoom. Seleziona una cartella per inquadrarla e vederne il contenuto. Scegli una nota per leggerla, poi usa il pulsante di espansione per avere più spazio.
 
 - **Cerca** trova titoli, alias e percorsi. Puoi attivare il campo anche con `/`.
 - Seleziona il buco nero dalla vista generale per vedere le statistiche. Da un dettaglio, selezionalo per tornare al centro.
@@ -21,7 +21,11 @@ Apri la palette dei comandi e scegli **VOID Nexus → Apri Cluster**. Trascina p
 - In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Puoi regolare la luminosità dei collegamenti e la velocità dei Rocket separatamente.
 - **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
 
-Il comando **Apri universo** offre una seconda vista, Orbite, con anelli per cartella, filtri e allegati. Le due viste hanno impostazioni separate.
+## Cartelle visibili
+
+Nella mappa apri **Impostazioni → Cartelle visibili** oppure cerca **VOID Nexus → Cartelle visibili** nella palette dei comandi. Cerca il nome o il percorso di una cartella, usa l’occhio e premi **Applica**. Le sottocartelle, le note e i collegamenti del ramo nascosto vengono esclusi dalla mappa, dalla ricerca e dalle statistiche. Per ripristinare tutto scegli **Mostra tutte → Applica**.
+
+Le preferenze restano sul dispositivo per il singolo vault. Nascondere una cartella nella mappa non limita l’accesso ai suoi file. Dalla 0.9.0 Cluster sostituisce la vecchia vista Orbite anche nelle schede ripristinate.
 
 ## Installazione
 
@@ -33,7 +37,7 @@ Richiede Obsidian 1.8.0 o successivo. Scarica `main.js`, `manifest.json` e `styl
 
 ## Dati e compatibilità
 
-Per costruire la mappa del vault, Nexus percorre la struttura locale delle cartelle, incluse quelle vuote. Cluster indicizza i percorsi Markdown e i collegamenti ed esclude gli allegati. Le modifiche ordinarie aggiornano le voci interessate in memoria. Una rinomina o una modifica alle cartelle può ricostruire l’indice. Orbite include anche gli allegati e riutilizza l’indice per la ricerca facoltativa nel testo, che legge il contenuto delle note Markdown. Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
+Per costruire la mappa del vault, Nexus percorre la struttura locale delle cartelle, incluse quelle vuote. Cluster indicizza i percorsi Markdown e i collegamenti ed esclude gli allegati. Le modifiche ordinarie aggiornano le voci interessate in memoria. Una rinomina o una modifica alle cartelle può ricostruire l’indice. Cluster legge il testo della nota selezionata e lo mostra con formattazione essenziale. Se l’indice cambia, usa **Aggiorna mappa** per ricaricare il grafo. Le anteprime non eseguono HTML o estensioni Markdown di altri plugin.
 
 Le note restano in sola lettura. I dati del plugin possono contenere preferenze, identificativi, percorsi e informazioni di visualizzazione. Dalla 0.8.8 Cluster salva le impostazioni grafiche sul dispositivo tramite le API di Obsidian, separatamente per ogni vault. Al primo avvio le preferenze condivise delle versioni precedenti non vengono importate e restano intatte. Per condividere una segnalazione usa dati di esempio ed escludi i file di configurazione personali.
 
@@ -54,4 +58,4 @@ I file da installare si trovano in `dist/void-nexus/`. Per controllare la stabil
 
 ## Licenza
 
-Copyright © 2026 Gianluca Arrivo. VOID Nexus è distribuito con [GNU GPL versione 3](./LICENSE) (GPL-3.0-only). Three.js e OrbitControls sono inclusi con licenza MIT. Il testo della licenza MIT è incorporato in `main.js`. Vedi gli [avvisi di terze parti](./THIRD_PARTY_NOTICES.md).
+Copyright © 2026 Gianluca Arrivo. VOID Nexus è distribuito con [GNU GPL versione 3](./LICENSE) (GPL-3.0-only). Le dipendenze storiche Three.js e OrbitControls sono distribuite con licenza MIT. Vedi gli [avvisi di terze parti](./THIRD_PARTY_NOTICES.md).

@@ -3,8 +3,9 @@ import {buildGraph,calibrateThresholds,ROOT_ID,stableHash} from '../core/graph';
 import type {CelestialNode,Vec3} from '../types';
 import {seed,tau} from './sky';
 
+import {visibleSnapshot} from './visibility';
 import {source} from './source';
-const {notes,folders}=source.snapshot;
+const {notes,folders}=visibleSnapshot(source.snapshot,source.hiddenFolders);
 export const graph=buildGraph({notes,folders},{thresholds:calibrateThresholds(notes),parentOverrides:{},bodyScale:1,systemSpacing:1});
 export const get=(id:string)=>graph.byId.get(id)!;
 export const roots=[...graph.rootFolderIds,ROOT_ID].map(get).filter(Boolean).sort((a,b)=>b.totalNotes-a.totalNotes);

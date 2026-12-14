@@ -22,8 +22,8 @@ try{
  await p.addScriptTag({content:mock});
  await p.evaluate(({isSafari,appLanguage})=>{
    class ItemView{constructor(leaf){this.leaf=leaf;this.app=leaf.app;this.contentEl=document.createElement('main');this.contentEl.style='width:1100px;height:720px';document.body.append(this.contentEl)}}
-   const host=mock.createHost([new mock.TFile('Ricerca/Uno.md','Contenuto reale simulato <img src="https://invalid.local/x">'),new mock.TFile('Ricerca/Due.md','Due'),new mock.TFile('Ricerca/Tre.md','Tre'),new mock.TFile('foto.png','xx')]);
-   host.cache.resolvedLinks['Ricerca/Uno.md']={'Ricerca/Due.md':1,'foto.png':1};
+   const host=mock.createHost([new mock.TFile('Ricerca/Uno.md','Contenuto reale simulato <img src="https://invalid.local/x">'),new mock.TFile('Ricerca/Sezione/Due.md','Due'),new mock.TFile('Ricerca/Tre.md','Tre'),new mock.TFile('foto.png','xx')]);
+   host.cache.resolvedLinks['Ricerca/Uno.md']={'Ricerca/Sezione/Due.md':1,'foto.png':1};
    window.host=host;
    window.factories={html:0,svg:0};
    window.createEl=tag=>{window.factories.html++;return document.createElement(tag)};
@@ -39,13 +39,21 @@ try{
    host.vault.getName=()=>'Quaderno <Nord>';
    document.body.classList.add('theme-dark');
    const plug=new module.exports.default(),commands={},views={},leaves=[];
-   Object.assign(plug,host.plugin,{app:host.app,registerView:(type,f)=>views[type]=f,addCommand:c=>commands[c.id]=c,addRibbonIcon(){},addSettingTab(tab){window.settingsTab=tab}});
+   Object.assign(plug,host.plugin,{app:host.app,registerView:(type,f)=>views[type]=f,addCommand:c=>commands[c.id]=c,registerEvent(ref){window.renameRef=ref},addRibbonIcon(icon,label,fn){window.ribbon=fn},addSettingTab(tab){window.settingsTab=tab}});
    Object.assign(host.app.workspace,{getLeavesOfType:t=>leaves.filter(l=>l.type===t),getLeaf:()=>({app:host.app,async setViewState({type}){this.type=type;this.view=views[type](this);leaves.push(this);await this.view.onOpen()}}),revealLeaf:async()=>{}});
-   await plug.onload();window.plug=plug;window.commands=commands;return Object.keys(commands);
+   await plug.onload();window.plug=plug;window.closePlugin=()=>{plug.onunload();host.vault.offref(renameRef)};
+   window.openButton=document.createElement('button');
+   const btn={setButtonText(v){openButton.textContent=v;return this},setCta(){return this},onClick(fn){openButton.onclick=fn;return this}};
+   settingsTab.getSettingDefinitions()[0].render({addButton(fn){fn(btn)}});
+   document.body.append(openButton);window.commands=commands;return Object.keys(commands);
  });
- assert(commands.includes('open')&&commands.includes('clusters'),'Serve un comando Cluster separato');
- assert.deepEqual(await p.evaluate(()=>[commands.clusters.name,commands.open.name,settingsTab.getSettingDefinitions()[0].name]),it?['Apri Cluster','Apri universo','Personalizza l’universo']:['Open Cluster','Open universe','Customize your universe']);
- await p.evaluate(()=>commands.clusters.callback());
+ assert(commands.includes('folders')&&commands.includes('clusters')&&!commands.includes('open')&&!commands.includes('immersion'));
+ const name=it?'Apri VOID Nexus':'Open Void Nexus';
+ assert.deepEqual(await p.evaluate(()=>[commands.clusters.name,openButton.textContent]),[name,name]);
+ await p.evaluate(()=>openButton.click());
+ await p.locator('iframe').waitFor();
+ await p.evaluate(async()=>{await commands.clusters.callback();ribbon()});
+ assert.equal(await p.locator('iframe').count(),1);
  };
  await start();
  const frame=p.frameLocator('iframe');await frame.locator('#info strong').first().waitFor({state:'attached',timeout:8000});
@@ -90,7 +98,38 @@ try{
  await frame.getByText(it?'Aggiorna mappa':'Refresh map',{exact:true}).click({timeout:5500});
  await frame.locator('article').getByText('Modificato').waitFor({timeout:5000});
  assert.equal(await frame.locator('#return-delay').inputValue(),'15');
- await p.evaluate(()=>plug.onunload());
+ await p.evaluate(()=>commands.folders.callback());
+ const branch=frame.locator('[data-path="Ricerca/Sezione"]'), root=frame.locator('[data-path="Ricerca"]');
+ await branch.click();
+ await root.click();
+ assert(await branch.isDisabled());
+ await root.click();
+ assert.equal(await branch.getAttribute('aria-pressed'),'false');
+ await frame.locator('#apply-folders').click();
+ await frame.locator('#info strong').nth(1).getByText('2',{exact:true}).waitFor({state:'attached'});
+ assert.deepEqual(await frame.locator('#info strong').allTextContents(),['1','2','0']);
+ assert.equal(await frame.locator('#reader .row.note').count(),0);
+ await p.evaluate(()=>commands.search.callback());
+ await frame.locator('#find').fill('Due');
+ assert.equal(await frame.locator('#matches .row').count(),0);
+ await p.keyboard.press('Escape');
+ assert.deepEqual(await p.evaluate(()=>host.app.loadLocalStorage('void-nexus-cluster-hidden-folders')),['Ricerca/Sezione']);
+ await p.evaluate(()=>{host.renameFolder('Ricerca/Sezione','Ricerca/Private')});
+ await p.waitForFunction(()=>document.querySelector('iframe').contentWindow.nexusSource?.snapshot.folders.some(f=>f.path==='Ricerca/Private'));
+ await frame.locator('#reader article').getByText('Modificato').waitFor();
+ await p.waitForFunction(()=>host.app.loadLocalStorage('void-nexus-cluster-hidden-folders')[0]==='Ricerca/Private');
+ await p.evaluate(()=>commands.folders.callback());
+ await frame.locator('[data-path="Ricerca/Private"]').waitFor();
+ await root.click();
+ await frame.locator('#apply-folders').click();
+ await frame.locator('body.empty #info button').click();
+ await frame.locator('#show-folders').click();
+ await frame.locator('#apply-folders').click();
+ await frame.locator('#info strong').nth(1).getByText('3',{exact:true}).waitFor({state:'attached'});
+ assert.deepEqual(await frame.locator('#info strong').allTextContents(),['1','3','1']);
+ assert.equal(await frame.locator('#return-delay').inputValue(),'15');
+ console.log('Folder selection, hidden links, rename, empty view and reset OK');
+ await p.evaluate(()=>closePlugin());
  assert.deepEqual(await p.evaluate(()=>[host.savedSnapshots.length,host.vault.count(),host.cache.count(),document.querySelectorAll('iframe').length]),[0,0,0,0]);
  await p.evaluate(()=>{
   const files=Array.from({length:180},(_,i)=>new mock.TFile(['Studio','Appunti','Viaggi','Letture','Progetti','Ricerca'][i%6]+'/Pagina '+i+'.md','Contenuto '+i));
@@ -101,11 +140,11 @@ try{
  await frame.locator('#info strong').first().waitFor({state:'attached',timeout:8000});
  assert.deepEqual(await frame.locator('#info strong').allTextContents(),['6','180','45']);
  await p.locator('iframe').screenshot({path:'prove3/sparse.png'});
- await p.evaluate(()=>plug.onunload());
+ await p.evaluate(()=>closePlugin());
  assert.deepEqual(await p.evaluate(()=>[host.reads(),host.savedSnapshots.length,host.vault.count(),host.cache.count()]),[0,0,0,0]);
  console.log('Host simulato · 6 cartelle, 180 note, 45 collegamenti. Nessuna lettura del corpo alla partenza.');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- console.log('Bundle plugin · host simulato OK · Orbite e Cluster, 3 note, 1 allegato escluso, 1 link, lettura su selezione, testo inerte, aggiornamento, rilascio, zero scritture e richieste HTTP');
+ console.log('Bundle plugin · host simulato OK · Cluster, 3 note, 1 allegato escluso, 1 link, lettura su selezione, testo inerte, aggiornamento, rilascio, zero scritture e richieste HTTP');
  await p.close();
  }
 }finally{await b.close()}
