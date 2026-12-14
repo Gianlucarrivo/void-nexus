@@ -2,7 +2,8 @@ import {qualityProfiles} from './render-profile';
 import {icon} from '../icons';
 import {aspects,tones,palette} from './colors';
 const delays=[0,1,3,5,10,15,30];
-const defaults={mode:0,quality:1,idle:3,theme:0,tone:0,brightness:100,clouds:100,meteors:32,rocketSpeed:70,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
+const returnTimes=[0,3,5,10,15,30,60];
+const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:0,brightness:100,clouds:100,meteors:32,rocketSpeed:70,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
 const limits=[
  ['density','Dispersione delle note',40,160,'%'],['scale','Zoom alla selezione',120,260,'%'],['dim','Luce degli altri cluster',0,50,'%'],
  ['velocity','Velocità orbitale',0,250,'%'],['lines','Luminosità dei collegamenti',0,180,'%'],
@@ -16,6 +17,7 @@ try{
  const saved=JSON.parse(localStorage.getItem(key)||'{}');
  if([0,1,2].includes(saved.mode))options.mode=saved.mode;
  if(Number.isInteger(saved.quality)&&qualityProfiles[saved.quality])options.quality=saved.quality;
+ if(returnTimes.includes(saved.returnDelay))options.returnDelay=saved.returnDelay;
  if(delays.includes(saved.idle))options.idle=saved.idle;
  if(Number.isInteger(saved.theme)&&aspects[saved.theme])options.theme=saved.theme;
  if(Number.isInteger(saved.tone)&&tones[saved.tone])options.tone=saved.tone;
@@ -30,7 +32,18 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    prefs.hidden=!on;trigger.setAttribute('aria-expanded',String(on));
    if(on){syncFlight();body.scrollTop=0;prefs.querySelector('button')?.focus({preventScroll:true})}else trigger.focus({preventScroll:true});
  };
- trigger.onclick=()=>set(prefs.hidden);
+ let hideTimer=0;
+ const conceal=()=>{clearTimeout(hideTimer);trigger.classList.remove('revealed')};
+ trigger.onclick=e=>{
+   // Keyboard and assistive activation can open the control directly.
+   if(prefs.hidden&&e.detail!==0&&!trigger.classList.contains('revealed')){
+     trigger.classList.add('revealed');hideTimer=window.setTimeout(conceal,4000);return;
+   }
+   conceal();set(prefs.hidden);
+ };
+ document.addEventListener('pointerdown',e=>{if(!trigger.contains(e.target as Node))conceal()},{capture:true});
+ document.addEventListener('keydown',conceal);
+ window.addEventListener('blur',conceal);
  const heading=document.createElement('div');heading.className='heading';
  heading.innerHTML='<b>Impostazioni</b>';
  const close=document.createElement('button');close.append(icon('close'));close.setAttribute('aria-label','Chiudi impostazioni');close.onclick=()=>set(false);
@@ -38,6 +51,12 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  const body=document.createElement('div');body.className='scroll';
  const section=(name:string)=>{const h=document.createElement('div');h.className='eyebrow';h.textContent=name;body.append(h);return h};
  section('Navigazione');body.append(actions,camera);
+ const returnRow=document.createElement('label');returnRow.className='return-view';
+ returnRow.append('Rientro dopo la rotazione');
+ const delay=document.createElement('select');delay.id='return-delay';
+ for(const n of returnTimes)delay.add(new Option(n?n+' s':'Disattivato',String(n)));
+ delay.onchange=()=>{options.returnDelay=Number(delay.value);update()};
+ returnRow.append(delay);body.append(returnRow);
  section('Interfaccia');
  const mode=document.createElement('div');mode.id='mode';mode.setAttribute('role','group');mode.setAttribute('aria-label','Interfaccia');body.append(mode);
  const media=matchMedia('(prefers-color-scheme: dark)');
@@ -59,6 +78,7 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
  section('Aspetto della galassia');
  const themes=document.createElement('div');themes.className='themes';body.append(themes);
  const controls:Array<()=>void>=[];
+ controls.push(()=>{delay.value=String(options.returnDelay)});
  const update=(store=true)=>{
    applyMode();
    document.documentElement.dataset.theme=String(options.theme);

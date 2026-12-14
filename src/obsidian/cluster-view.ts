@@ -1,3 +1,4 @@
+import {watchSafeArea} from './safe-area';
 import {ItemView, type Plugin, type WorkspaceLeaf} from 'obsidian';
 import {ObsidianAdapter} from './adapter';
 import type {VaultSnapshot} from '../types';
@@ -11,6 +12,7 @@ export const CLUSTER_VIEW='void-nexus-cluster';
 export class ClusterView extends ItemView {
  private adapter?:ObsidianAdapter;
  private frame?:HTMLIFrameElement;
+ private stopInsets?:()=>void;
  private latest?:VaultSnapshot;
  private unsubscribe?:()=>void;
  constructor(leaf:WorkspaceLeaf,private plugin:Plugin){super(leaf)}
@@ -49,6 +51,7 @@ export class ClusterView extends ItemView {
    frame.onload=()=>{
      if(this.frame!==frame||this.adapter!==adapter||!frame.contentWindow||!frame.contentDocument)return;
      const doc=frame.contentDocument;
+     this.stopInsets?.();this.stopInsets=watchSafeArea(frame);
      frame.contentWindow.nexusSource=source;
      const script=doc.createElement('script');script.textContent=__CLUSTER_CODE__;doc.body.append(script);
      const refresh=doc.createElement('button');refresh.id='refresh-map';refresh.textContent='Aggiorna mappa';
@@ -61,6 +64,7 @@ export class ClusterView extends ItemView {
  }
  disposeView(){
    this.unsubscribe?.();this.unsubscribe=undefined;
+   this.stopInsets?.();this.stopInsets=undefined;
    this.adapter?.dispose();this.adapter=undefined;
    this.latest=undefined;
    if(this.frame)this.frame.onload=null;

@@ -231,3 +231,31 @@ body.flying canvas{cursor:none}
 #path:not(:empty){max-width:calc(100% - var(--pane) - 36px)}
 @media(max-width:759px){#path:not(:empty){max-width:calc(100vw - 24px)}}
 @media(pointer:coarse){.actions button,.camera button,#mode button,#quality button{min-height:40px}}
+
+/* Insets belong to the viewport in standalone mode and to the outer host in Obsidian. */
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--edge:18px}
+header{top:calc(var(--safe-top) + 14px);left:calc(var(--safe-left) + var(--edge));right:calc(var(--safe-right) + var(--edge))}
+#tune{opacity:0;cursor:default;transition:opacity .15s ease;touch-action:manipulation}
+#tune:is(.revealed,[aria-expanded=true],:focus-visible){opacity:1;cursor:pointer}
+#tune::after{content:"";position:absolute;inset:-14px calc(-1 * var(--edge)) -5px -5px}
+#prefs .return-view select{color:inherit;background:var(--eclipse);border:1px solid var(--orbit);padding:4px 6px;font:inherit;min-height:30px}
+#prefs .return-view{gap:6px;margin:10px 0}
+#path,#refresh-map,body.empty #info{margin-top:var(--safe-top)}
+#path{margin-left:var(--safe-left)}
+#prefs{right:calc(18px + var(--safe-right));top:calc(64px + var(--safe-top));bottom:calc(18px + var(--safe-bottom))}
+@media(pointer:coarse){
+ #tune{height:44px;width:44px}
+ #prefs .return-view select{min-height:40px;font-size:16px}
+ #find{font-size:16px}
+}
+@media(max-width:759px){
+ :root{--edge:12px}
+ header{top:calc(10px + var(--safe-top))}
+ #prefs{top:auto;bottom:max(10px,var(--safe-bottom));left:calc(9px + var(--safe-left));right:calc(9px + var(--safe-right));height:min(77dvh,635px,calc(100dvh - var(--safe-top) - max(10px,var(--safe-bottom)) - 62px))}
+ #reader{bottom:max(10px,var(--safe-bottom))}
+ .upper-panel #reader{top:calc(102px + var(--safe-top))}
+ body.expanded #reader{padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+ #lookup{max-width:calc(100% - 102px)}
+ header.searching #lookup{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){#tune{transition:none}}

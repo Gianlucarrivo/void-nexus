@@ -10,6 +10,8 @@ Apri la palette dei comandi e scegli **VOID Nexus → Apri Cluster**. Trascina p
 
 - **Cerca** trova titoli, alias e percorsi. Puoi attivare il campo anche con `/`.
 - Seleziona il buco nero dalla vista generale per vedere le statistiche. Da un dettaglio, selezionalo per tornare al centro.
+- Tocca o fai clic in alto a destra per rivelare **Impostazioni** e premi di nuovo per aprire il pannello. Con la tastiera puoi usare Tab e Invio.
+- Dopo una rotazione la camera torna alla vista standard dopo 5 secondi di inattività. Puoi cambiare il tempo o disattivare il rientro in **Navigazione**.
 - In **Impostazioni** scegli il profilo grafico, l’aspetto del nucleo e i colori. Puoi regolare la luminosità dei collegamenti e la velocità dei Rocket separatamente.
 - **Zen** nasconde i comandi. **Sorvolo** muove la camera dopo un periodo di inattività. Trascina per riprendere il controllo oppure premi `Esc` per uscire.
 

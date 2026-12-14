@@ -1,3 +1,4 @@
+import {returnView} from './return-view';
 import {noteRadius,pageWeight} from './render-profile';
 import {source} from './source';
 import {leg} from './flight';
@@ -422,12 +423,22 @@ function nearest(x:number,y:number){
  return id;
 }
 // Let any camera easing settle, then skip the expensive pass for a static scene.
+const restore=returnView();
+for(const name of ['pointerdown','pointermove','pointerup','pointercancel','wheel','keydown','input','change','click','scroll','resize'])
+ window.addEventListener(name,()=>restore.activity(performance.now()),{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>restore.activity(performance.now()));
 let dirtyUntil=0,rocketTime=0;
 const wake=()=>{dirtyUntil=performance.now()+1650};
 for(const name of ['keydown','pointermove','pointerleave','pointerup','click','resize','wheel'])window.addEventListener(name,wake,{passive:true,capture:true});
 reduced.addEventListener('change',wake);
 function frame(now:number){
  if(!canvas.isConnected)return;
+ const pose=restore.sample(now,o.returnDelay,!!flight||!!pointers.size||document.hidden||still,
+   reduced.matches,yaw,tilt,panX,panY,goal);
+ if(pose){
+   ({yaw,tilt,panX,panY,zoom:goal}=pose);wake();
+   if(!focus)zoom=goal;
+ }
  if(started&&(still||reduced.matches)&&now>dirtyUntil){last=now;requestAnimationFrame(frame);return}
  const dt=clamp((now-last)/1000,0,.09);last=now;
  if(!still&&!reduced.matches){
@@ -456,11 +467,11 @@ canvas.onpointermove=e=>{
  if(pointers.has(e.pointerId)){
    const prev=pointers.get(e.pointerId)!;pointers.set(e.pointerId,[x,y]);
    if(pointers.size===2){const next=pinch();scene.zoom(next/Math.max(1,dist));dist=next;
-    const [a,b]=[...pointers.values()],theta=Math.atan2(a[1]-b[1],a[0]-b[0]);yaw+=theta-twist;twist=theta;
+    const [a,b]=[...pointers.values()],theta=Math.atan2(a[1]-b[1],a[0]-b[0]);if(theta!==twist||y!==prev[1])restore.arm(performance.now());yaw+=theta-twist;twist=theta;
     tilt=clamp(tilt+(y-prev[1])*.004,-1.45,1.45);return}
    if(Math.hypot(x-bx,y-by)>5)drag=true;
    if(drag){
-    if(!pan){yaw+=(x-px)*.006;tilt=clamp(tilt+(y-py)*.006,-1.45,1.45)}
+    if(!pan){restore.arm(performance.now());yaw+=(x-px)*.006;tilt=clamp(tilt+(y-py)*.006,-1.45,1.45)}
     else{panX+=x-px;panY+=y-py;holeX+=x-px;holeY+=y-py}
     hot=''
    }
@@ -497,7 +508,7 @@ export const scene={
   anchorX=page?(mobile?.5:.38):visible?mark.x/W:.5;
   anchorY=page?(mobile?.31:.5):visible?mark.y/H:.42;
   chosen=id&&get(id).kind==='note'?id:'';focus=chosen?parent(get(id)):id;panel=withPanel;
-  if(!id){yaw=0;tilt=0}orient();labels();wake();
+  if(!id){restore.cancel();yaw=0;tilt=0}orient();labels();wake();
  },
  refresh(){
     if(started&&dpr!==Math.min(devicePixelRatio||1,quality().resolution))resize();
@@ -519,7 +530,7 @@ export const scene={
    if(!flight)return;
    // Continue from the exact rendered frame. The old selection and its
    // magnification would otherwise pull the camera back on the next frame.
-   flight=undefined;goal=zoom;zoomBase=1;panX=panY=progress=0;
+   restore.arm(performance.now());flight=undefined;goal=zoom;zoomBase=1;panX=panY=progress=0;
    panel=zen=false;orient();labels();wake();
    if(e.type==='pointermove'){
      pointers.set(e.pointerId,[e.clientX,e.clientY]);
