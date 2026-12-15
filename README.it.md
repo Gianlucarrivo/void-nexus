@@ -39,6 +39,8 @@ La rotazione rallenta quando selezioni una cartella e rallenta ancora nelle sott
 
 I nomi delle cartelle e delle note seguono le stelle durante la rotazione e si spostano gradualmente quando si avvicinano tra loro. Le dimensioni delle stelle rendono più visibili le differenze di lunghezza tra le note. Per nascondere le stelle decorative e le relative code curve, disattiva **Stelle e code dell’orbita esterna** in **Impostazioni → Sfondo**. I rocket tra note collegate hanno comandi separati.
 
+Nel pannello laterale e nella vista espansa puoi leggere titoli, tabelle, elenchi, attività, citazioni, codice ed evidenziazioni in Markdown. Le caselle delle attività sono in sola lettura. Per seguire un collegamento come `[[Piano del progetto|Piano]]` seleziona **Piano**.
+
 Quando leggi una nota, puoi seguire i rimandi nel testo o scegliere una voce in **Collegamenti**. Le stelle mantengono le loro posizioni. Le linee e i rocket ricompaiono quando torni a una cartella o alla panoramica.
 
 ## Cartelle visibili

@@ -27,13 +27,16 @@ const clusterFactory={
  }
 };
 const license=await readFile('node_modules/three/LICENSE','utf8');
+const markedLicense=await readFile('node_modules/marked/LICENSE.md','utf8');
 const manifest=JSON.parse(await readFile('manifest.json','utf8'));
 await build({
  entryPoints:['src/main.ts'],bundle:true,format:'cjs',platform:'browser',target:'es2022',
  external:['obsidian'],outfile:out+'/main.js',legalComments:'eof',
  banner:{js:`/*! VOID Nexus ${manifest.version} | GPL-3.0-only
 Includes Three.js and OrbitControls, distributed under the following license.
-${license}*/`},
+${license}
+Includes Marked.
+${markedLicense}*/`},
  plugins:[clusterFactory],define:{__CLUSTER_HTML__:JSON.stringify(viewHTML)}
 });
 for(const file of ['manifest.json','styles.css','LICENSE','THIRD_PARTY_NOTICES.md'])await copyFile(file,out+'/'+file);

@@ -360,3 +360,31 @@ body.flying>:not(canvas){display:none}
 .swatches button.graphite{grid-column:1/-1;flex-direction:row;gap:8px;min-height:30px}
 .swatches button.graphite i{width:40px;height:12px}
 @media(pointer:coarse){.swatches button.graphite{min-height:44px}}
+
+/* Note reader, shared by floating and expanded views */
+#reader .scroll, #reader article{min-width:0;max-width:100%}
+article :is(h1,h2,h3,h4,h5,h6){color:var(--horizon);line-height:1.32;margin:1.25em 0 .45em;font-weight:650}
+article h1{font-size:1.36em}
+article h2{font-size:1.2em}
+article :is(h4,h5,h6){font-size:1em}
+article > :first-child{margin-top:0}
+article strong{font-weight:750;color:var(--horizon)}
+article em{font-style:italic}
+article mark{background:#ffce4740;color:inherit;border-radius:3px}
+article :is(ul,ol){padding-left:1.45em;margin:.4em 0 .8em}
+article li{margin-left:0}
+article li.task{list-style:none;margin-left:-1.25em}
+article blockquote{margin:.8em 0;border-left:3px solid var(--track);padding:.5em .9em;background:var(--hover)}
+article blockquote > :last-child{margin-bottom:0}
+article hr{border:0;border-top:1px solid var(--track);margin:1.3em 0}
+article pre code{font-size:inherit;background:transparent}
+article .note-link{font:inherit}
+article .note-table{max-width:100%;overflow-x:auto;border:1px solid var(--orbit);border-radius:8px;margin:.7em 0 1.3em;overscroll-behavior-x:contain}
+article table{width:100%;border-spacing:0;border-collapse:separate;font-size:.94em;line-height:1.48}
+article :is(th,td){min-width:8em;padding:.6em .7em;vertical-align:top;text-align:left;overflow-wrap:break-word}
+article th{font-weight:700;background:var(--hover);color:var(--horizon)}
+article tbody td{border-top:1px solid var(--orbit)}
+article tr > * + *{border-left:1px solid var(--orbit)}
+article tbody tr:nth-child(even){background:var(--hover)}
+article .align-center{text-align:center}
+article .align-right{text-align:right}

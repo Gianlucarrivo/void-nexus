@@ -35,6 +35,8 @@ Selecting a cluster slows its rotation. Subfolders move more slowly still. On mo
 
 Folder and note labels follow their stars as you rotate the map. When two names get close, they move apart gradually. Star sizes make differences in note length easier to see. To hide the decorative stars and their curved trails, turn off **Outer orbit stars and trails** in **Settings → Background**. Rockets between linked notes have their own controls.
 
+Both the side panel and the expanded reader display Markdown headings, tables, lists, task checkboxes, quotes, code and highlights. Task checkboxes are read-only. Follow a link such as `[[Project plan|Plan]]` by selecting **Plan**.
+
 While reading, follow internal links in the preview or choose a note from **Links**. The map keeps stars in place and hides lines and rockets until you return to a folder or the overview.
 
 ## Choose visible folders
