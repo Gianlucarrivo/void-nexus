@@ -50,7 +50,7 @@ function heading(name:string,ic:string,close:()=>void){
 const pagesByPath=new Map(pages.map(n=>[n.path,n.id]));
 function read(n:CelestialNode,updating=false){
  const scroll=updating?reader.querySelector('.scroll')?.scrollTop??0:0;
- const listOpen=n.kind==='folder'&&(updating?reader.classList.contains('list-open'):!!n.parentFolderId);
+ const listOpen=n.kind!=='note'&&(!updating||reader.classList.contains('list-open'));
  const view=el('div','','scroll');view.tabIndex=0;
  reader.classList.toggle('folder-sheet',n.kind!=='note');
  reader.classList.toggle('list-open',listOpen);

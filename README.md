@@ -31,7 +31,7 @@ Choose **Open Void Nexus** in the plugin settings or command palette. The ribbon
 - **Search** with `/` or the field at the top. Type part of a title, alias, or path.
 - **Return** by selecting the black hole. From the overview, select it again for note counts and the most connected pages.
 
-Selecting a cluster slows its rotation. Subfolders move more slowly still. On mobile, subfolders open with their contents visible. Tap the folder title to collapse or reopen the list. The camera centers the selected folder in the visible area and adapts the zoom to fit all its notes, including those in subfolders. Background stars fade during selection. Use the clickable path in the panel header to move up the folder tree.
+Selecting a cluster slows its rotation. Subfolders move more slowly still. On mobile, every folder opens with its contents visible, starting with the first cluster you tap. Tap the folder title to collapse or reopen the list. The camera centers the selected folder in the visible area and adapts the zoom to fit all its notes, including those in subfolders. Background stars fade during selection. Use the clickable path in the panel header to move up the folder tree.
 
 Folder and note labels follow their stars as you rotate the map. When two names get close, they move apart gradually. Star sizes make differences in note length easier to see. To hide the decorative stars and their curved trails, turn off **Outer orbit stars and trails** in **Settings → Background**. Rockets between linked notes have their own controls.
 

@@ -11,7 +11,8 @@ const b=await engine.launch();
 try{
  for(const [appLanguage,expected] of [['it-CH','it'],['en-GB','en'],['fr','en']]){
  const it=expected==='it';
- const p=await b.newPage({locale:it?'en-US':'it-IT',viewport:{width:1200,height:800},reducedMotion:'reduce'});
+ const mobile=engine===webkit&&appLanguage==='it-CH';
+ const p=await b.newPage({hasTouch:mobile,locale:it?'en-US':'it-IT',viewport:{width:1200,height:800},reducedMotion:'reduce'});
  p.setDefaultTimeout(9000);
  const errors=[],requests=[];
  p.on('pageerror',e=>errors.push(String(e)));p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())});
@@ -57,6 +58,33 @@ try{
  };
  await start();
  const frame=p.frameLocator('iframe');await frame.locator('#info strong').first().waitFor({state:'attached',timeout:8000});
+ if(mobile){
+   await p.setViewportSize({width:393,height:852});
+   await p.locator('main').evaluate(el=>el.style.cssText='width:393px;height:852px');
+   const toggle=frame.locator('#folder-toggle'), items=frame.locator('#folder-items');
+   const checkList=async(open)=>{
+     assert.equal(await toggle.getAttribute('aria-expanded'),String(open));
+     assert.equal(await items.isVisible(),open);
+   };
+   await frame.locator('.tag.folder').filter({hasText:'Ricerca'}).first().tap();
+   await checkList(true);
+   await toggle.tap();
+   await checkList(false);
+   await toggle.tap();
+   await frame.locator('#folder-items .row.folder').tap();
+   await checkList(true);
+   await toggle.tap();
+   await checkList(false);
+   await frame.locator('#path button').last().tap();
+   await checkList(true);
+   await frame.locator('#folder-items .row.folder').tap();
+   await checkList(true);
+   await frame.locator('#path button').first().tap();
+   await p.setViewportSize({width:1200,height:800});
+   await p.locator('main').evaluate(el=>el.style.cssText='width:1100px;height:720px');
+   await p.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('canvas').width===1100);
+   console.log('WebKit touch folder list OK');
+ }
  assert.deepEqual(await frame.locator('#info strong').allTextContents(),['1','3','1']);
  assert.equal(await frame.locator('.demo').count(),0);
  assert.equal(await frame.locator('html').getAttribute('lang'),expected);

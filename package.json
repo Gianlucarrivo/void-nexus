@@ -1,6 +1,6 @@
 {
   "name": "void-nexus",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "description": "Explore folders as 3D star clusters, follow links between notes, and read pages directly on the map.",
   "type": "module",
   "private": true,
