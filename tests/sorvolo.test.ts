@@ -17,11 +17,11 @@ test('Sorvolo mantiene la continuità del movimento su più cicli',()=>{
    assert(a.scale>=.95&&a.scale<=1.05);
  }
 });
-test('Le palette assegnano accenti indipendenti e reagiscono all’aspetto',()=>{
+test('Tutti gli aspetti e colori condividono il cielo Grafite',()=>{
  assert.equal(tones.length,11);
- for(let i=1;i<tones.length;i++){
+ for(let i=0;i<tones.length;i++){
   const variants=aspects.map((_,j)=>palette(j,i));
-  assert.equal(new Set(variants.map(x=>x.sky)).size,5);
+  for(const p of variants)assert.equal(p.sky,'#202021');
   for(const p of variants)assert(new Set([p.sky,p.rim,p.jet,p.star,p.chip]).size>=4);
  }
 });

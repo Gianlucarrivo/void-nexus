@@ -17,7 +17,7 @@ function makeModel(previous?:Map<string,Sector>){
  const links=new Map<string,Set<string>>(pages.map(v=>[v.id,new Set<string>()]));
  for(const e of relations){links.get(e.source)?.add(e.target);links.get(e.target)?.add(e.source)}
  const ranked=pages.slice().sort((a,b)=>links.get(b.id)!.size-links.get(a.id)!.size);
- return {graph,roots,pages,groups,relations,links,ranked,...planOrbits(roots,graph.children,graph.byId,previous)};
+ return {graph,roots,pages,groups,relations,links,ranked,...planOrbits(roots,graph.children,graph.byId,previous,links)};
 }
 export let {graph,roots,pages,groups,relations,links,ranked,stars,sectors}=makeModel();
 export function reloadModel(){

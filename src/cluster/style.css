@@ -36,9 +36,10 @@ canvas:focus-visible + #vault-name{text-decoration:underline;text-underline-offs
 @media(max-width:759px){#vault-name{font-size:9px;letter-spacing:.13em}}
 #labels .tag:hover{background-color:transparent}#labels button{pointer-events:auto}
 .tag{position:absolute;top:0;left:0;display:block;padding:4px 8px;text-align:left;background:radial-gradient(ellipse at center,#04060bca 8%,#04060b9c 46%,transparent 77%);line-height:1.28;text-shadow:0 1px 3px #000,0 0 5px #000,0 1px 8px #000}
-.tag strong{font-family:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;font-weight:500;display:block;font-size:13px;letter-spacing:.022em;max-width:175px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tag span{color:#aab5c2;font:10px/1.45 var(--mono);letter-spacing:.025em}
+.tag strong{font-family:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;font-weight:500;display:block;font-size:clamp(11px,.85vw,13px);letter-spacing:.012em;max-width:175px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag span{color:#adb1b8;font:clamp(9px,.73vw,10px)/1.35 "Avenir Next",system-ui,sans-serif;letter-spacing:.012em}
 .tag.west{text-align:right}
+.tag.folder,.tag.root{text-align:center}
 .tag.picked strong,.tag:hover strong{color:var(--horizon);text-shadow:0 0 8px #fff5,0 1px 4px #000}
 #tip{position:fixed;pointer-events:none;color:var(--starlight);font-size:12px;background:var(--surface);padding:4px 8px;border-left:1px solid var(--horizon);max-width:230px}
 #info{left:28px;bottom:26px;gap:16px;align-items:baseline;color:var(--dust);font-size:11px;text-shadow:0 1px 4px #000}
