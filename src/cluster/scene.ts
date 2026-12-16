@@ -206,7 +206,7 @@ window.document.addEventListener('pointerover',e=>{
 window.document.addEventListener('pointerout',e=>{
  if(hovered&&(!(isTarget(e.relatedTarget,window.Node))||!hovered.contains(e.relatedTarget))){hovered=null;wake()}
 });
-window.addEventListener('blur',()=>{hovered=null;hot=nearby='';hideTip();canvas.style.cursor='grab';wake()});
+window.addEventListener('blur',()=>{hovered=null;hot=nearby='';hideTip();canvas.classList.remove('over-target');wake()});
 // Only sibling folders share this fade. The selected folder's own notes
 // and the dimming applied by the camera are independent of the preview.
 const branchLight=new Map<string,number>();
@@ -876,7 +876,7 @@ function frame(now:number){
  // The camera can move without pointer events (wheel, resize or framing).
  // Release a stale target without cancelling a press already in progress.
  if(aimed&&Math.hypot(aimed.x-hoverX,aimed.y-hoverY)>hitRadius()){
-   hot=nearby='';hideTip();canvas.style.cursor='grab';
+   hot=nearby='';hideTip();canvas.classList.remove('over-target');
  }
  renderTip(now);
  if(!tip.hidden&&tip.classList.contains('note-tip')&&aimed&&'v' in aimed)positionNoteTip(aimed);
@@ -916,7 +916,7 @@ canvas.onpointermove=e=>{
    px=x;py=y;return;
  }
  if(zen||e.pointerType==='touch')return;
- if(toolbar.classList.contains('searching')){hot=nearby='';hideTip();canvas.style.cursor='grab';return}
+ if(toolbar.classList.contains('searching')){hot=nearby='';hideTip();canvas.classList.remove('over-target');return}
  const previous=hot;
  hoverX=x;hoverY=y;hot=nearest(x,y);nearby='';
  // Bridge small gaps without extending the clickable footprint of a note.
@@ -928,12 +928,12 @@ canvas.onpointermove=e=>{
     if(d<best){best=d;nearby=p.v.id}
    }
  }
- canvas.style.cursor=hot?'pointer':'grab';
+ canvas.classList.toggle('over-target',!!hot);
  if(previous!==hot||hot&&tip.hidden&&!pendingTip)queueTip(hot,x,y);
  else if(pendingTip&&!pendingTip.label){pendingTip.x=x;pendingTip.y=y}
 };
-canvas.onpointerleave=()=>{hot=nearby='';hideTip()};
-canvas.onpointercancel=e=>{pointers.delete(e.pointerId);pressed=hot=nearby='';hideTip();drag=true};
+canvas.onpointerleave=()=>{hot=nearby='';canvas.classList.remove('over-target');hideTip()};
+canvas.onpointercancel=e=>{pointers.delete(e.pointerId);pressed=hot=nearby='';canvas.classList.remove('over-target');hideTip();drag=true};
 canvas.onpointerup=e=>{
  if(!pointers.delete(e.pointerId))return;
  if(pointers.size){[px,py]=[...pointers.values()][0];return}

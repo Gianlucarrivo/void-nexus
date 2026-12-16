@@ -67,12 +67,13 @@ for(const engine of [chromium,webkit]){
    document.querySelector('[data-id="A"]').dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
    event('pointermove',x,y);
    const locked=tick(9);
+   const cursor=getComputedStyle(canvas).cursor;
    options.velocity=100;
    const moving=tick(15);
    event('pointerdown',x,y);tick(3);event('pointerup',x+4.5,y);
    const click=window.lastClick;
    event('pointerleave',0,0);const back=tick(15);options.velocity=0;
-   return {contrast,shift:shift(expanded,locked,i),drift:shift(locked,moving,i),resumed:back.time>moving.time,click,expected:expanded.ids[i]};
+   return {cursor,afterLeave:getComputedStyle(canvas).cursor,contrast,shift:shift(expanded,locked,i),drift:shift(locked,moving,i),resumed:back.time>moving.time,click,expected:expanded.ids[i]};
  });
  console.log('overview',aim);
  const nestedScale=await page.evaluate(()=>{
@@ -91,6 +92,8 @@ for(const engine of [chromium,webkit]){
  assert(aim.contrast>1.8,'Visible size hierarchy even with equal file weights');
  assert(aim.shift<.1&&aim.drift<.1&&aim.resumed,'A star under the pointer must stay put until release');
  assert.equal(aim.click,aim.expected);
+ assert.equal(aim.cursor,'pointer');
+ assert.equal(aim.afterLeave,'grab');
  assert(nestedScale.shift<.1&&nestedScale.growth<=1.001,'Only light changes within folders');
  assert(nestedScale.maximum<=nestedScale.base+.001 && nestedScale.manual>nestedScale.child,'No extra zoom on drill-down');
  const highlights=await page.evaluate(()=>{
