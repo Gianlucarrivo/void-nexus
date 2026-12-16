@@ -115,14 +115,37 @@ export function glow(rgb:string){
 }
 // Bake the white peak, tinted falloff and tapered diffraction spikes once
 // per colour. Each note then costs a single sprite, even at maximum zoom.
-export function stellarLight(hex:string,bright:boolean){
+// Only the pointed note gets the long diffraction pattern. The narrow
+// axes are independent of vault links and keep their width at high DPI.
+export function pointerLight(){
+ const g=surface(128),pixels=g.createImageData(128,128);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const u=(x-63.5)/2,v=(y-63.5)/2,r=u*u+v*v;
+  const ray=(across:number,length:number)=>Math.exp(-across*across*5-r/(length*length));
+  const rays=.89*ray(.56*u+.83*v,17)+.68*ray(.57*u-.82*v,14)+.49*ray(.99*u-.13*v,10);
+  const a=1.3*Math.exp(-r/3.6)+.39*Math.exp(-r/23)+.115*Math.exp(-r/111)+rays;
+  const i=4*(y*128+x);
+  pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255;
+  pixels.data[i+3]=255*Math.min(1,a)*clamp((1024-r)/410);
+ }
+ g.putImageData(pixels,0,0);
+ return g.canvas;
+}
+
+export function stellarLight(hex:string,bright:boolean,angle=0){
+ const c=Math.cos(angle),s=Math.sin(angle);
  const g=surface(96),pixels=g.createImageData(96,96);
  const rgb=hex.match(/[0-9a-f]{2}/gi)!.map(v=>parseInt(v,16));
  for(let y=0;y<96;y++)for(let x=0;x<96;x++){
-  const u=(x-47.5)/6,v=(y-47.5)/6,r2=u*u+v*v;
-  const core=1.38*Math.exp(-(bright?2.75:1.85)*r2);
-  const haze=.31*Math.exp(-r2*.32)+.105*Math.exp(-r2*.073);
-  const rays=bright ? .52*Math.exp(-v*v*17-u*u*.063)+.39*Math.exp(-u*u*17-v*v*.10) : 0;
+  const dx=(x-47.5)/6,dy=(y-47.5)/6;
+  const u=c*dx-s*dy,v=s*dx+c*dy,r2=u*u+v*v;
+  // A sharp core survives downsampling at one device pixel. A much
+  // fainter skirt and unequal oblique rays keep the satellites point-like.
+  const core=1.62*Math.exp(-(bright?4.7:1.75)*r2);
+  const haze=(bright?.37:.16)*Math.exp(-r2*.46)+(bright?.136:.044)*Math.exp(-r2*.091);
+  const a=u*.94+v*.34,b=v*.94-u*.34;
+  const rays=bright ? .49*Math.exp(-b*b*27-a*a*.078)+.29*Math.exp(-a*a*31-b*b*.16)
+   +.21*Math.exp(-(u+v)*(u+v)*18-r2*.11) : 0;
   const light=core+haze+rays,white=Math.min(1,core+rays*.6);
   const i=4*(96*y+x);
   for(let c=0;c<3;c++)pixels.data[i+c]=rgb[c]+(255-rgb[c])*white;

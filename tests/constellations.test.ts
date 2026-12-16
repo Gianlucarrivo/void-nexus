@@ -119,3 +119,22 @@ test('peripheral lights cross the graph at different inclinations and distances'
 test('isolated small folders use the common orbit before remote lanes',()=>{
  for(const s of sample(4).stars)assert.ok(Math.abs(s.system.radius-.93)<.13);
 });
+
+test('Linked sets interleaved by name form compact systems centred on their actual hubs',()=>{
+ const root={id:'a',path:'Root',kind:'folder',totalNotes:48} as CelestialNode;
+ const ids=Array.from({length:48},(_,i)=>'n'+String(i).padStart(2,'0'));
+ const byId=new Map(ids.map(id=>[id,{id,path:id+'.md',kind:'note'} as CelestialNode]));
+ const links=new Map(ids.map(id=>[id,new Set<string>()]));
+ for(let i=6;i<48;i++){
+  links.get(ids[i])!.add(ids[i%6]);links.get(ids[i%6])!.add(ids[i]);
+ }
+ const plan=(list:string[])=>planOrbits([root],new Map([['a',list]]),byId,undefined,links).stars;
+ const stars=plan(ids);
+ assert.deepEqual(stars,plan([...ids].reverse()));
+ for(const id of ids.slice(0,6)){
+  const hub=stars.find(s=>s.v.id===id)!;
+  assert.equal(hub.u,0);assert.equal(hub.vLocal,0);
+  assert(stars.filter(s=>links.get(id)!.has(s.v.id)).every(s=>s.system===hub.system));
+ }
+ assert.equal(new Set(stars.map(s=>s.v.id)).size,48);
+});

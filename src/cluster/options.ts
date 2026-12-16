@@ -7,10 +7,11 @@ import {drawParts,icon} from '../icons';
 import {aspects,tones,palette,graphiteTone} from './colors';
 const delays=[0,1,3,5,10,15,30];
 const returnTimes=[0,3,5,10,15,30,60];
-const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:graphiteTone,brightness:100,clouds:100,outerStars:1,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20};
+const defaults={returnDelay:5,mode:0,quality:1,idle:3,theme:0,tone:graphiteTone,brightness:100,clouds:100,outerStars:1,meteors:32,rocketSpeed:25,density:100,stars:100,swarm:100,bend:100,radius:100,tilt:9,velocity:40,scale:185,dim:13,lines:20,pageLines:100};
 const limits=[
  ['density',tr('Dispersione delle note'),40,160,'%'],['scale',tr('Zoom alla selezione'),120,260,'%'],['dim',tr('Luce degli altri cluster'),0,50,'%'],
  ['velocity',tr('Velocità orbitale'),0,250,'%'],['lines',tr('Luminosità dei collegamenti'),0,180,'%'],
+ ['pageLines',tr('Link della pagina selezionata'),0,180,'%'],
  ['meteors',tr('Quantità'),0,32,''],['rocketSpeed',tr('Velocità'),5,60,'%'],
  ['radius',tr('Dimensione'),55,165,'%'],['tilt',tr('Inclinazione del disco'),-80,80,'°'],['bend',tr('Distorsione'),0,180,'%'],['swarm',tr('Stelle intorno al nucleo'),0,170,'%'],
  ['brightness',tr('Luminosità'),0,200,'%'],['clouds',tr('Nuvole'),0,200,'%'],['stars',tr('Stelle'),0,180,'%']

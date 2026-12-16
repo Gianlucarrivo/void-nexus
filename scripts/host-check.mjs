@@ -90,6 +90,8 @@ try{
  assert.equal(await frame.locator('html').getAttribute('lang'),expected);
  assert.equal(await frame.locator('#find').getAttribute('placeholder'),it?'Cerca note e cartelle':'Search notes and folders');
  assert.equal(await frame.locator('#tune').getAttribute('aria-label'),it?'Impostazioni':'Settings');
+ assert.equal(await frame.locator('#opt-pageLines').getAttribute('aria-label'),it?'Link della pagina selezionata':'Selected page links');
+ assert.equal(await frame.locator('#opt-pageLines').inputValue(),'100');
  assert.equal(await frame.locator('#opt-rocketSpeed').getAttribute('aria-label'),it?'Velocità Rocket':'Rocket speed');
  assert.equal(await frame.locator('#prefs .themes button[aria-pressed=true]').getAttribute('title'),it?'Orizzonte':'Horizon');
  assert.equal(await frame.locator('#prefs .swatches button[aria-pressed=true]').getAttribute('aria-label'),it?'Grafite':'Graphite');
@@ -122,6 +124,9 @@ try{
  await frame.locator('#tune').click();
  await frame.locator('#tune').click();
  assert(await frame.locator('#prefs').isVisible());
+ await frame.locator('#opt-pageLines').fill('74');
+ assert.equal(await frame.locator('#opt-lines').inputValue(),'20');
+ assert.equal(await p.evaluate(()=>host.app.loadLocalStorage('void-nexus-cluster3-visual').pageLines),74);
  await frame.locator('#return-delay').selectOption('15');
  assert.equal(await p.evaluate(()=>host.app.loadLocalStorage('void-nexus-cluster3-visual').returnDelay),15);
  await p.keyboard.press('Escape');

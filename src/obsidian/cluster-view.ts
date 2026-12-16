@@ -65,6 +65,8 @@ export class ClusterView extends ItemView {
      hiddenFolders:parseHidden(this.app.loadLocalStorage(HIDDEN_FOLDERS)),
      saveHiddenFolders:this.saveHidden,
      language,
+     pageOrder:this.app.loadLocalStorage('void-nexus-page-sort'),
+     savePageOrder:value=>this.app.saveLocalStorage('void-nexus-page-sort',value),
      loadVisuals:():unknown=>this.app.loadLocalStorage('void-nexus-cluster3-visual'),
      saveVisuals:value=>this.app.saveLocalStorage('void-nexus-cluster3-visual',{...value}),
      webkit:Platform.isIosApp||Platform.isSafari,

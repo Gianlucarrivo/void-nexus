@@ -28,6 +28,36 @@ function spacingMap(gap:number){
  return score;
 }
 
+// Within a physical folder, grow small constellations from well-connected
+// notes. Never borrow stars from a sibling, or invent an edge for an orphan.
+// Input is path-sorted, so ties and disconnected notes have a stable order.
+function neighbourhoods(notes:CelestialNode[],links?:Map<string,Set<string>>){
+ if(!notes.length)return [];
+ if(notes.length<=14)return [notes];
+ const byId=new Map(notes.map(n=>[n.id,n]));
+ const adjacent=new Map(notes.map(n=>[n.id,Array.from(links?.get(n.id)??[])
+  .filter(id=>byId.has(id)).map(id=>byId.get(id)!)
+  .sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0)]));
+ const ordered=notes.slice().sort((a,b)=>adjacent.get(b.id)!.length-adjacent.get(a.id)!.length);
+ const batches:CelestialNode[][]=[],loose:CelestialNode[]=[];
+ for(const start of ordered){
+  if(!byId.delete(start.id))continue;
+  const batch=[start];
+  for(let i=0;i<batch.length&&batch.length<10;i++){
+   for(const next of adjacent.get(batch[i].id)!){
+    if(byId.delete(next.id))batch.push(next);
+    if(batch.length===10)break;
+   }
+  }
+  if(batch.length<4)loose.push(...batch);
+  else batches.push(batch);
+ }
+ // Balance the remaining pages instead of leaving a single remote straggler.
+ const count=Math.ceil(loose.length/14);
+ for(let i=0;i<count;i++)batches.push(loose.slice(Math.floor(i*loose.length/count),Math.floor((i+1)*loose.length/count)));
+ return batches;
+}
+
 // Allocate azimuth by population. Sublinear weights reserve enough room for
 // tiny folders. Keep the ordering stable when a folder overtakes its neighbour.
 export function planOrbits(roots:CelestialNode[],children:Map<string,string[]>,byId:Map<string,CelestialNode>,previous?:Map<string,Sector>,links?:Map<string,Set<string>>){
@@ -53,7 +83,7 @@ export function planOrbits(roots:CelestialNode[],children:Map<string,string[]>,b
    available-=minimum;total-=w;
  }
  const count=ring.reduce((sum,n)=>sum+n.totalNotes,0);
- const gap=Math.min(.55,8/Math.sqrt(Math.max(1,count)));
+ const gap=Math.min(.55,7.1/Math.sqrt(Math.max(1,count)));
  const spacing=spacingMap(gap);
  let start=0;
  for(const [i,n] of ring.entries()){
@@ -73,18 +103,19 @@ export function planOrbits(roots:CelestialNode[],children:Map<string,string[]>,b
    const middle=(j+batch.length/2)/n.totalNotes-.5;
    const wedge=arc*.94;
    const jitter=Math.min(.40,wedge*.36,wedge*batch.length/n.totalNotes*2.7);
-   const size=Math.min(.218,(.06+.039*Math.sqrt(batch.length))*Math.min(1,Math.sqrt(450/count)));
-   // Probe the shared orbit first. Only move to another belt if
-   // nearby angular slots are already occupied by another system.
-   const far=outer-size*.65;
-   const inner=.64+.078*Math.sin(sectors.get(n.id)!.angle*3+middle*wedge*3);
-   const preferInner=rand()<.52;
-   const belts=preferInner?[.93,inner,far]:[.93,far,inner];
+   const size=Math.min(.156,(.048+.034*Math.sqrt(batch.length))*Math.min(1,Math.sqrt(540/count)));
+   // Small vaults stay near the common orbit. Large sectors sample the
+   // full annulus, with a different inner and outer contour at each angle.
+   const busy=Math.min(1,Math.max(0,(load-64)/430));
+   const far=outer-size*.51;
+   const inner=.54+.085*Math.sin(sectors.get(n.id)!.angle*3+middle*wedge*3);
    let angle=0,radius=0,x=0,y=0,best=-1;
    for(let k=0;k<24;k++){
     const a=middle*wedge+(rand()-.5)*jitter;
     const theta=sectors.get(n.id)!.angle+a;
-    const r=Math.min(outer-size*.36,Math.max(.54,belts[Math.floor(k/8)]+(rand()-.5)*(k<8?.14:.24)));
+    const band=k<8?busy:1;
+    const sample=rand(),near=.93+(sample-.5)*.16;
+    const r=near+(inner+(far-inner)*sample**1.12-near)*band;
     const px=r*Math.cos(theta),py=r*Math.sin(theta);
     const score=spacing(px,py);
     if(score>best){best=score;angle=a;radius=r;x=px;y=py}
@@ -96,17 +127,17 @@ export function planOrbits(roots:CelestialNode[],children:Map<string,string[]>,b
    // No synthetic page or relationship is inserted into the graph.
    const centre=folder?undefined:batch.reduce((a,b)=>
     (links?.get(b.id)?.size??0)>(links?.get(a.id)?.size??0)?b:a);
-   const localGap=size*1.03/Math.sqrt(batch.length);
+   const localGap=size*.91/Math.sqrt(batch.length);
    const local=spacingMap(localGap);
    local(0,0,true);
-   const aspect=.47+.52*rand(),turn=rand()*tau;
+   const aspect=.56+.44*rand(),turn=rand()*tau;
    for(const v of batch){
     const random=seed(stableHash(v.path+'|satellite'));
     const phase=random()*tau,lum=random()**2;
     let u=0,vLocal=0,score=-1;
     if(v!==centre){
      for(let k=0;k<14;k++){
-      const a=random()*tau,d=size*(.21+.79*random()**.76);
+      const a=random()*tau,d=size*(.23+.77*random()**.88);
       const dx=d*Math.cos(a),dy=d*Math.sin(a)*aspect;
       const sx=dx*Math.cos(turn)-dy*Math.sin(turn),sy=dx*Math.sin(turn)+dy*Math.cos(turn);
       const q=local(sx,sy);
@@ -128,11 +159,10 @@ export function planOrbits(roots:CelestialNode[],children:Map<string,string[]>,b
    const direct=members.filter(v=>v.kind==='note');
    // Split large flat folders into small neighbourhoods. Give each physical
    // subfolder just one selectable sun, even when it spans several groups.
-   const batches=Math.ceil(direct.length/(path.length>1?20:14));
-   for(let b=0;b<batches;b++){
-    const from=Math.floor(b*direct.length/batches),to=Math.floor((b+1)*direct.length/batches);
-    const folder=path.length>1&&b===Math.floor(batches/2)?parent:'';
-    place(direct.slice(from,to),path,folder);
+   const batches=neighbourhoods(direct,links);
+   for(const [b,batch] of batches.entries()){
+    const folder=path.length>1&&b===Math.floor(batches.length/2)?parent:'';
+    place(batch,path,folder);
    }
    for(const v of members)if(v.kind==='folder')visit(v.id,[...path,v.id]);
   }

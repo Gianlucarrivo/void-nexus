@@ -2,6 +2,7 @@ import {tr} from '../i18n';
 import {makeElement,isTarget} from '../dom';
 import {searchNodes} from '../core/graph';
 import {graph,pages} from './model';
+import {parentPath,noteCount} from './descriptions';
 import {icon} from '../icons';
 import type {CelestialNode} from '../types';
 
@@ -13,10 +14,21 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
  const dismiss=box.querySelector<HTMLButtonElement>('#dismiss')!;
  const status=box.querySelector<HTMLElement>('#match-count')!;
  box.querySelector('.entry')!.prepend(icon('search'));dismiss.append(icon('close'));
+ const shortcut=makeElement('kbd');shortcut.textContent='/';shortcut.setAttribute('aria-hidden','true');
+ field.after(shortcut);field.setAttribute('aria-keyshortcuts','/');
+ const scope=makeElement('div');scope.id='search-scope';scope.setAttribute('role','group');scope.setAttribute('aria-label',tr('Filtra risultati'));
+ const bar=makeElement('div');bar.className='search-bar';status.before(bar);bar.append(scope,status);
+ let filter=0;
+ const filters=[tr('Tutti'),tr('Note'),tr('Cartelle')].map((label,i)=>{
+   const b=makeElement('button');b.textContent=label;
+   b.onclick=()=>{filter=i;update();field.focus({preventScroll:true})};
+   scope.append(b);return b;
+ });
  let items:CelestialNode[]=[],active=-1;
  const visible=()=>!list.hidden;
  function close(){
    if(!visible())return;
+   filter=0;dismiss.setAttribute('aria-label',tr('Chiudi ricerca'));
    field.value='';field.placeholder=tr('Cerca note e cartelle');field.setAttribute('aria-expanded','false');
    field.removeAttribute('aria-activedescendant');header.classList.remove('searching');
    list.hidden=true;list.replaceChildren();items=[];status.textContent='';field.blur();
@@ -26,7 +38,8 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    for(const node of items.slice(start,start+40)){
     const b=row(node,true);b.tabIndex=-1;b.id='match-'+list.childElementCount;
     b.setAttribute('role','option');b.setAttribute('aria-selected','false');
-    b.setAttribute('aria-label',node.path||node.title);
+    b.setAttribute('aria-label',[node.kind==='note'?tr('Nota'):tr('Cartella'),node.title,
+     node.kind==='root'?'':parentPath(node),node.kind==='note'?'':noteCount(node.totalNotes)].filter(Boolean).join(', '));
     b.onpointerdown=e=>{if(e.pointerType==='mouse')e.preventDefault()};
     list.append(b);
    }
@@ -34,12 +47,19 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
  function update(){
    active=-1;field.removeAttribute('aria-activedescendant');
    const q=field.value.trim();
-   items=q?searchNodes(graph,q):pages.slice().sort((a,b)=>b.mtime-a.mtime).slice(0,8);
+   if(!q)filter=0;
+   scope.hidden=!q;
+   filters.forEach((b,i)=>b.setAttribute('aria-pressed',String(filter===i)));
+   dismiss.setAttribute('aria-label',field.value?tr('Cancella testo'):tr('Chiudi ricerca'));
+   items=q?searchNodes(graph,q).filter(n=>!filter||(filter===1?n.kind==='note':n.kind!=='note')):pages.slice().sort((a,b)=>b.mtime-a.mtime).slice(0,8);
    status.textContent=q?(items.length===1?tr('1 risultato'):items.length+tr(' risultati')):tr('Note recenti');
    list.replaceChildren();list.scrollTop=0;more();
+   if(q&&items.length)highlight(0);
    if(!items.length){
     const empty=makeElement('p');empty.className='notice';
-    empty.textContent=tr('Nessun risultato. Prova un altro termine.');list.append(empty);
+    empty.textContent=filter?tr('Nessun risultato. Prova un altro titolo o ripristina i filtri.'):
+     q?tr('Nessun risultato. Prova un altro termine.'):tr('Nessuna nota visibile');
+    list.append(empty);
    }
  }
  function open(){
@@ -55,9 +75,14 @@ export function headerSearch(row:(node:CelestialNode,where:boolean)=>HTMLButtonE
    active=Math.min(items.length-1,Math.max(0,i));
    if(active>=list.childElementCount)more();
    const item=list.children[active];item.setAttribute('aria-selected','true');
-   field.setAttribute('aria-activedescendant',item.id);item.scrollIntoView({block:'nearest'});
+   field.setAttribute('aria-activedescendant',item.id);
+   if(i>0||list.scrollTop)item.scrollIntoView({block:'nearest'});
  }
- field.onfocus=open;field.oninput=update;dismiss.onclick=close;
+ field.onfocus=open;field.oninput=update;
+ dismiss.onclick=()=>{
+  if(!field.value){close();return}
+  field.value='';update();field.focus({preventScroll:true});
+ };
  field.onkeydown=e=>{
    if(e.isComposing)return;
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){

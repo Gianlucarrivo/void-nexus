@@ -29,8 +29,8 @@ export function hoverLights(){
  };
 }
 
-export function hoverSpread(strength:number,pointerDistance:number){
- return .065*strength*ease((pointerDistance-8)/42);
+export function hoverSpread(strength:number){
+ return .065*strength;
 }
 
 // Luminosity is a seeded, squared sample. Give system centres priority
@@ -44,4 +44,11 @@ export function hoverBeacon(centre:boolean,luminosity:number){
 // Both endpoints are exact so a rapid reversal cannot produce a brightness pop.
 export function stellarRise(t:number,phase:number){
  return t+.21*Math.sin(phase*2.7)*t*(1-t);
+}
+
+export function waveLight(from:number,entering:boolean,elapsed:number,distance:number,instant:boolean){
+ if(instant)return entering?1:0;
+ if(!entering)return from*(1-ease(elapsed/.32));
+ const delay=.04+.67*Math.min(1,Math.max(0,distance));
+ return from+(1-from)*ease((elapsed-delay)/.33);
 }

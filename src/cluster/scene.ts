@@ -1,16 +1,18 @@
+import {icon} from '../icons';
+import {parentPath,linkCount,noteCount} from './descriptions';
 import {systemPose,orbitalRate,peripheralOrbits,scintillation} from './local-orbit';
 import {labelPose,reserveAnchor,type LabelPose} from './label-layout';
 import {tr} from '../i18n';
 import {makeElement,isTarget} from '../dom';
 import {returnView} from './return-view';
-import {hoverLights,hoverSpread,hoverBeacon,stellarRise} from './hover';
+import {hoverLights,hoverSpread,hoverBeacon,stellarRise,waveLight} from './hover';
 import {noteRadius,pageWeight} from './render-profile';
 import {source} from './source';
 import {flightPath} from './flight';
 import {rockets} from './rockets';
 import {dust} from './atmosphere';
-import {stars,sectors,roots,groups,children,get,relations,parent,graph} from './model';
-import {tau,clamp,glow,stellarLight,prepareSky,firmament,distant,halo} from './sky';
+import {stars,sectors,roots,groups,children,get,relations,parent,graph,links} from './model';
+import {tau,clamp,glow,stellarLight,pointerLight,prepareSky,firmament,distant,halo} from './sky';
 import type {CelestialNode,Vec3} from '../types';
 import {options as o,color,quality} from './options';
 import {diskPose,lensFrame} from './disk-pose';
@@ -28,22 +30,30 @@ vaultName.textContent=source.vaultName;
 const layer=window.document.getElementById('labels')!,tip=window.document.getElementById('tip')!;
 function noteLights(){
  const {accent,star:cool}=color();
- return [cool,accent].map(hex=>[stellarLight(hex,false),stellarLight(hex,true)]);
+ return [cool,accent].map(hex=>[stellarLight(hex,false),...Array.from({length:4},(_,i)=>stellarLight(hex,true,i*.83))]);
 }
 let lights=noteLights(),lightPalette=color();
+const pointerFlare=pointerLight();
 const white=glow('219,219,218'),fire=glow('255,253,248');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let W=0,H=0,dpr=1,mobile=false,span=1,time=0,zoom=1,goal=1,yaw=0,tilt=0,still=false,zen=false,focus='',chosen='',hot='',panel=false,showLinks=true;
-let hitCore=[0,0,20],pointer=[-100,-100],last=0;
+let W=0,H=0,dpr=1,mobile=false,span=1,time=0,zoom=1,goal=1,yaw=0,tilt=0,still=false,zen=false,focus='',chosen='',hot='',nearby='',panel=false,showLinks=true;
+let hitCore=[0,0,20],last=0,pressed='',hoverX=0,hoverY=0;
 function prepareScene(){
- const points=stars.map(s=>({...s,beacon:hoverBeacon(s.u===0&&s.vLocal===0,s.lum),weight:pageWeight(s.v.bytes),x:0,y:0,k:0,depth:0,show:1,branchGain:1,gain:1,nx:0,ny:0}));
+ const points=stars.map(s=>{
+   const centre=s.u===0&&s.vLocal===0,beacon=hoverBeacon(centre,s.lum);
+   // Stable magnitude from the existing seeded light. File weight still
+   // distinguishes long notes, even in a vault full of similar titles.
+   const magnitude=.66+.62*s.lum+(beacon?.44:0)+(centre?.16:0);
+   return {...s,beacon,magnitude,spread:0,wave:0,from:0,delay:0,lit:false,weight:pageWeight(s.v.bytes),
+    x:0,y:0,k:0,depth:0,show:1,branchGain:1,gain:1,nx:0,ny:0};
+ });
  const index=new Map(points.map(p=>[p.v.id,p]));
  const edges=relations.map(e=>({a:index.get(e.source)!,b:index.get(e.target)!})).filter(e=>e.a&&e.b);
  const routes=rockets(edges);
  const sparse=clamp((590-points.length)/470);
  const reach=points.reduce((max,p)=>Math.max(max,p.system.radius+p.system.size),1);
  const suns=points.filter((p,i)=>p.system.folder&&points[i-1]?.system!==p.system)
-   .map(p=>({p,id:p.system.folder,x:0,y:0,nx:0,ny:0}));
+   .map(p=>({p,id:p.system.folder,spread:0,x:0,y:0,nx:0,ny:0}));
  const bySun=new Map(suns.map(s=>[s.id,s]));
  const population=Math.max(1,...roots.map(n=>n.totalNotes));
  const visibleByGroup=new Map<string,typeof points>();
@@ -81,7 +91,17 @@ function resize(){
 }
 function label(n:CelestialNode){
  const e=makeElement('button');e.hidden=true;e.className='tag '+n.kind;e.dataset.id=n.id;
- const title=makeElement('strong');title.textContent=n.title;e.title=n.title;
+ const title=makeElement('strong');title.textContent=n.title;
+ e.onpointerenter=event=>{
+  if(event.pointerType!=='touch')queueTip(n.id,event.clientX,event.clientY,e);
+ };
+ e.onpointerleave=hideTip;
+ e.onfocus=()=>{
+  if(e.matches(':focus-visible')){
+   const rect=e.getBoundingClientRect();queueTip(n.id,rect.left+rect.width/2,rect.bottom,e);
+  }
+ };
+ e.onblur=hideTip;
  const suffix=n.title.lastIndexOf(' · ');
  if(n.kind==='note'&&suffix>0){const name=n.title.slice(0,suffix),num=n.title.slice(suffix+3);title.textContent='';const cut=makeElement('span');cut.textContent=name;title.append(cut,' · '+num)}
  const sub=makeElement('span');sub.textContent=n.kind==='note'?'':n.totalNotes+' '+(n.totalNotes===1?tr('nota'):tr('note'));
@@ -90,7 +110,7 @@ function label(n:CelestialNode){
  layer.append(e);names.set(n.id,e);
 }
 function labels(){
- labelSizes.clear();names.clear();layer.replaceChildren();hot='';tip.hidden=true;
+ labelSizes.clear();names.clear();layer.replaceChildren();hot=nearby='';hideTip();
  if(chosen){
    label(get(chosen));
  }else if(focus){
@@ -113,7 +133,8 @@ function project(x:number,y:number,z:number):Vec3{
  const k=1/(1-depth*.19);
  return [orbitScale*xx*k,orbitScale*yy*k,depth];
 }
-let zoomBase=1;
+let zoomBase=1,pageScale=1,folderScale:number|undefined;
+let savedFolder='',savedScale=1;
 type Flight={path:ReturnType<typeof flightPath>,clock:number,yaw:number,tilt:number,zoom:number,x:number,y:number,focus:string,chosen:string,zen:boolean};
 let flight:Flight|undefined;
 
@@ -185,7 +206,7 @@ window.document.addEventListener('pointerover',e=>{
 window.document.addEventListener('pointerout',e=>{
  if(hovered&&(!(isTarget(e.relatedTarget,window.Node))||!hovered.contains(e.relatedTarget))){hovered=null;wake()}
 });
-window.addEventListener('blur',()=>{hovered=null;hot='';wake()});
+window.addEventListener('blur',()=>{hovered=null;hot=nearby='';hideTip();canvas.style.cursor='grab';wake()});
 // Only sibling folders share this fade. The selected folder's own notes
 // and the dimming applied by the camera are independent of the preview.
 const branchLight=new Map<string,number>();
@@ -230,13 +251,38 @@ function branchGain(path:string[]){
  }
  return fading;
 }
+// Freeze the entry point in projected space. Rotation and pointer movement
+// within the same cluster must not chase or restart the advancing front.
+let waveGroup='',waveTime=0;
+function advanceWave(group:string,id:string,dt:number){
+ if(group!==waveGroup){
+  waveGroup=group;waveTime=0;
+  for(const p of points){p.from=p.wave;p.lit=false}
+  const bucket=visibleByGroup.get(group);
+  if(bucket?.length){
+   const start=index.get(id)??bySun.get(id)??marker(group);
+   let farthest=1;
+   for(const p of bucket){
+    p.lit=true;
+    p.delay=Math.hypot(p.x-start.x,p.y-start.y);
+    farthest=Math.max(farthest,p.delay);
+   }
+   for(const p of bucket)p.delay/=farthest;
+  }
+ }
+ if(waveTime>=1.05)return;
+ waveTime=reduced.matches?1.05:waveTime+dt;
+ for(const p of points)if(p.lit||p.wave>0)
+  p.wave=waveLight(p.from,p.lit,waveTime,p.delay,reduced.matches);
+}
 let previewChanging=false;
 function rootPositions(dt:number){
  previewChanging=false;
  if(hovered&&(!hovered.isConnected||!hovered.getClientRects().length))hovered=null;
- const id=zen?'':hovered?.dataset.id||(hot!=='core'?hot:'');
+ const id=zen||chosen?'':hovered?.dataset.id||(hot!=='core'?hot||nearby:'');
  const local=previewBranch(id,dt);
- const preview=id&&!local?clusterOf(id):'';
+ const preview=id&&!local&&!focus?clusterOf(id):'';
+ advanceWave(local||preview,id,dt);
 
  for(const n of roots){
   const sector=sectors.get(n.id);
@@ -311,7 +357,7 @@ function update(dt:number){
  const visit=flight&&flightPose(flight,reduced.matches?0:dt);
  cy=Math.cos(yaw);sy=Math.sin(yaw);ct=Math.cos(tilt);st=Math.sin(tilt);
  // One scale for both axes. Only the 3D camera foreshortens the circle.
- orbitScale=Math.min(extent*1.04,Math.min(W,H)*.402/Math.max(1.2,reach+.04));
+ orbitScale=Math.min(extent*1.04,Math.min(W,H)*(mobile?.402:.437)/Math.max(1.2,reach+.04));
  rootPositions(dt);
  const R=Math.max(9,extent*(mobile?.126:.102))*o.radius*.01;
  progress=lerp(progress,focus?1:0);
@@ -339,32 +385,53 @@ function update(dt:number){
                            pose.y+p.u*pose.sin+p.vLocal*pose.cos,plane+p.z);
    const d=deflection(Math.hypot(ax,ay)/R,z);
    p.depth=1/(1-z*.19);p.branchGain=branchGain(p.ancestry);
-   p.gain=p.branchGain===1?h.light:p.branchGain;
+   const groupGain=p.branchGain===1?h.light:p.branchGain;
+   // Sibling labels remain legible while the stars behind them recede.
+   const ambient=Math.min(1,groupGain);
+   p.gain=ambient*(p.branchGain<1?ambient:1)+p.wave*.72;
    [p.nx,p.ny]=clearCore(ax*d,ay*d,R*1.45+6,p.phase);
-   const active=p.ancestry.includes(focus);
-   p.show=lerp(p.show,reading?.90:!focus||p===selected?1:active?(chosen?.30:1):o.dim*.01);
+   const active=selected?p.root===selected.root:p.ancestry.includes(focus);
+   p.show=lerp(p.show,reading?.90:!focus||p===selected?1:active?(chosen?.46:1):o.dim*.01);
  }
  const target=selected?{x:selected.nx,y:selected.ny}:mean(candidates,true);
  const pin=focus&&candidates.length>0;
- const magnification=pin?o.scale*.01*(selected?1.25:1+Math.min(.9,get(focus).depth*.44)):1;
- let scale=pin?Math.max(zoomBase,magnification):1;
+ // Selecting a note can only widen the view to fit its real neighbours.
+ // Keep the user's manual wheel/pinch multiplier separate from this ceiling.
+ const magnification=pin?o.scale*.01*(1+Math.min(.9,get(focus).depth*.44)):1;
+ let scale=selected?pageScale:pin?folderScale??Math.max(zoomBase,magnification):1;
  const framed=pin&&panel&&!zen&&!reading;
  const px=framed?(leftEdge+rightEdge)*.5:W*.5;
  const py=framed?(topEdge+bottomEdge)*.5:H*.5;
- if(pin&&!selected){
+ if(pin){
    // Fit every projected descendant, including asymmetric groups, before
    // applying the user's wheel or pinch. Leave room for the star and hit area.
    const margin=mobile?16:26;
    const halfWidth=Math.max(1,(framed?(rightEdge-leftEdge):W)*.5-margin);
    const halfHeight=Math.max(1,(framed?(bottomEdge-topEdge):H)*.5-margin);
    let dx=0,dy=0;
-   for(const sun of suns)if(sun.p.ancestry.includes(focus)){
-     dx=Math.max(dx,Math.abs(sun.nx-target.x));
-     dy=Math.max(dy,Math.abs(sun.ny-target.y));
-   }
-   for(const p of candidates){
+   if(selected){
+    // Fit real neighbours when a page opens. Keep manual zoom independent
+    // of brightness so the map cannot jump as the link slider reaches zero.
+    if(links.get(chosen)?.size){
+     // Keep the central shadow in view as a reference during the flight.
+     dx=Math.abs(target.x)+R*1.6;
+     dy=Math.abs(target.y)+R*1.6;
+    }
+    for(const id of links.get(chosen)??[]){
+     const p=index.get(id);
+     if(!p)continue;
      dx=Math.max(dx,Math.abs(p.nx-target.x));
      dy=Math.max(dy,Math.abs(p.ny-target.y));
+    }
+   }else{
+    for(const sun of suns)if(sun.p.ancestry.includes(focus)){
+     dx=Math.max(dx,Math.abs(sun.nx-target.x));
+     dy=Math.max(dy,Math.abs(sun.ny-target.y));
+    }
+    for(const p of candidates){
+     dx=Math.max(dx,Math.abs(p.nx-target.x));
+     dy=Math.max(dy,Math.abs(p.ny-target.y));
+    }
    }
    if(dx>0)scale=Math.min(scale,halfWidth/dx);
    if(dy>0)scale=Math.min(scale,halfHeight/dy);
@@ -396,36 +463,43 @@ function update(dt:number){
  centerX=holeX;centerY=holeY;blackR=R*zoom;hitCore=[holeX,holeY,blackR];
  for(const p of points){
    p.x=holeX+p.nx*zoom;p.y=holeY+p.ny*zoom;
-   p.k=noteRadius(p.weight,zoom,mobile);
+   const rise=focus?0:p.wave>0&&p.wave<1?stellarRise(p.wave,p.phase):p.wave;
+   const normal=noteRadius(p.weight,zoom,mobile);
+   const overview=normal*p.magnitude*(1+rise*(p.beacon?.93:.07+.18*p.lum));
+   p.k=normal+(overview-normal)*(1-progress);
+   if(focus||zen||reduced.matches||hubs.get(p.root)!.light<=1.001)p.spread=0;
  }
  for(const sun of suns){
    sun.x=holeX+sun.nx*zoom;sun.y=holeY+sun.ny*zoom;
+   if(focus||zen||reduced.matches||hubs.get(sun.p.root)!.light<=1.001)sun.spread=0;
  }
  // Move the projected members together, including hit targets, link
  // endpoints and folder stars. Never feed this back into camera framing.
- if(!chosen&&!zen){
-  for(const [id,h] of hubs)if(h.light>1.001)lift(id,clamp((h.light-1)/.72));
-  for(const [id,gain] of branchLight)if(gain>1.001)lift(id,clamp((gain-1)/.42));
+ if(!focus&&!zen&&!reduced.matches){
+  for(const [id,h] of hubs)if(h.light>1.001)lift(id,clamp((h.light-1)/.72),dt);
  }
  started=true;
  return candidates;
 }
-function lift(id:string,t:number){
+function lift(id:string,t:number,dt:number){
  const group=visibleByGroup.get(id);
  if(!group?.length)return;
- const centre=bySun.get(id)??mean(group);
- const x=centre.x,y=centre.y;
- function expand(p:{x:number,y:number}){
-  // Soften the displacement around the mouse to keep a star clickable.
-  const distance=hot&&!hovered?Math.hypot(p.x-pointer[0],p.y-pointer[1]):100;
-  const scale=reduced.matches?0:hoverSpread(t,distance);
-  const u=p.x+(p.x-x)*scale,v=p.y+(p.y-y)*scale;
+ const {x,y}=mean(group);
+ function expand(p:{x:number,y:number,spread:number},key:string){
+  // Never recompute displacement from a moving cursor. A star already
+  // expanded stays exactly where it was acquired, even halfway through.
+  if(key!==hot){
+   const target=hoverSpread(t);
+   p.spread+=clamp(target-p.spread,-dt*.32,dt*.32);
+  }
+  if(!p.spread)return;
+  const u=p.x+(p.x-x)*p.spread,v=p.y+(p.y-y)*p.spread;
   const r=Math.hypot(u-holeX,v-holeY);
   const k=Math.max(1,blackR*1.45/Math.max(.001,r));
   p.x=holeX+(u-holeX)*k;p.y=holeY+(v-holeY)*k;
  }
- for(const p of group){expand(p);p.k*=1+stellarRise(t,p.phase)*(p.beacon?.93:.07+.18*p.lum)}
- for(const sun of suns)if(sun.p.ancestry.includes(id))expand(sun);
+ for(const p of group)expand(p,p.v.id);
+ for(const sun of suns)if(sun.p.root===id)expand(sun,sun.id);
 }
 // Every orbit is a linear combination of two fixed world-space vectors.
 // Only the phase and the camera basis need to change between frames.
@@ -524,16 +598,33 @@ function draw(){
  horizon(g,holeX,holeY,blackR,effectsTime,pose,lensTarget);
  g.globalCompositeOperation='lighter';
  const target=chosen&&!zen&&window.document.body.classList.contains('expanded')?'':chosen;
+ function clipCore(){
+  g.save();g.beginPath();g.rect(0,0,W,H);g.moveTo(holeX+blackR,holeY);
+  g.arc(holeX,holeY,blackR,0,tau);g.clip('evenodd');
+ }
  function segment(a:typeof points[number],b:typeof points[number]){
   g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);
  }
  routes.flights.length=0;
  const drawLines=showLinks&&o.lines>0;
- // In reading mode, relationships live exclusively in the page panel.
- if(!chosen&&(drawLines||o.meteors>0)){
+ const pointed=!chosen&&!zen?index.get(hovered?.dataset.id||hot):undefined;
+ const sourcePoint=target?index.get(target):undefined;
+ const neighbours=sourcePoint&&o.pageLines>0?links.get(target):undefined;
+ if(sourcePoint&&neighbours?.size){
+   // The reader and the canvas share one deduplicated inbound/outbound set.
+   // Preserve the actual projected positions, even across folder boundaries.
+   clipCore();
+   g.beginPath();
+   for(const id of neighbours){
+    const end=index.get(id);
+    if(end)segment(sourcePoint,end);
+   }
+   g.strokeStyle=color().star;g.lineWidth=.82;
+   g.globalAlpha=clamp(o.pageLines*.0058*Math.min(1,Math.sqrt(16/neighbours.size)));
+   g.stroke();g.restore();
+ }else if(!chosen&&(drawLines||o.meteors>0)){
    // Connections follow the projected stars, not a second warped copy of them.
-   g.save();g.beginPath();g.rect(0,0,W,H);g.moveTo(holeX+blackR,holeY);
-   g.arc(holeX,holeY,blackR,0,tau);g.clip('evenodd');
+   clipCore();
    // Batch local edges by the interpolated light of the dimmer endpoint.
    if(drawLines){
     // Classify each link once, including while folder highlight fades.
@@ -543,7 +634,7 @@ function draw(){
      if(a.show<.27||b.show<.27)continue;
      const dist=(a.x-b.x)**2+(a.y-b.y)**2;
      const level=a.root!==b.root?0:dist<near?3:dist<mid?2:1;
-     const gain=Math.min(a.gain,b.gain);
+     const gain=Math.round(Math.min(a.gain,b.gain)*16)/16;
      const layers=paths[level];
      let path=layers.get(gain);
      if(!path){path=new Path2D();layers.set(gain,path)}
@@ -551,16 +642,23 @@ function draw(){
     }
     for(let j=0;j<paths.length;j++){
      g.strokeStyle=color().line;g.lineWidth=.63+sparse*.13;
-     const alpha=clamp([.035,.10,.245,.47][j]*(1+sparse*1.02)*(mobile?.74:1)*o.lines*.01);
+     const alpha=clamp([.025,.068,.20,.47][j]*(1+sparse*1.02)*(mobile?.74:1)*o.lines*.01);
      for(const [gain,path] of paths[j]){g.globalAlpha=clamp(alpha*gain);g.stroke(path)}
     }
    }
-   if(drawLines&&hot&&index.has(hot)){
-     // The short spokes belong to the hovered page's real links.
-     g.beginPath();
-     for(const {a,b}of edges)if((a.v.id===hot||b.v.id===hot)&&a.show>=.27&&b.show>=.27)segment(a,b);
-     g.strokeStyle=color().line;g.globalAlpha=clamp(o.lines*.017);
-     g.lineWidth=.74;g.stroke();
+   if(drawLines&&pointed&&pointed.show>=.27){
+     // Trace each real neighbour once, even for reciprocal links.
+     const neighbours=links.get(pointed.v.id);
+     if(neighbours?.size){
+      g.beginPath();
+      for(const key of neighbours){
+       const end=index.get(key);
+       if(end&&end.show>=.27)segment(pointed,end);
+      }
+      g.strokeStyle=color().line;
+      g.globalAlpha=clamp(o.lines*.023*Math.min(1,Math.sqrt(12/neighbours.size)));
+      g.lineWidth=.74;g.stroke();
+     }
    }
    routes.draw(g,rocketTime,focus,chosen,o.meteors,o.tone&&!color().graphite?color().jet:color().star,white,mobile);
    g.restore();
@@ -568,31 +666,49 @@ function draw(){
  for(const p of points){
    if(p.x<-14||p.y<-14||p.x>W+14||p.y>H+14||Math.hypot(p.x-holeX,p.y-holeY)<blackR*.98)continue;
    const light=p.v.id===target,gain=p.gain,boost=Math.max(0,gain-1);
-   const base=p.show*(light?1:target?.45:1);
+   const endpoint=neighbours?.has(p.v.id);
+   const base=light?1:target?p.show*.54:p.show;
    const a=p.depth*(base+boost*.65*(1.9-base))*scintillation(p.phase,p.lum,effectsTime*2.5);
-   const size=p.k*(.52+.48*progress)*8;
-   const sprite=lights[light||p.phase<.64?1:0];
+   const radius=.20+.82*p.k+progress*(.12-.11*p.k);
+   const size=Math.min(mobile?13:15.5,radius*(.65+.26*progress)*8);
+   const sprite=lights[p.phase<.64?1:0];
+   const flare=sprite[1+Math.floor(p.phase*4/tau)];
    // Let the inner dust resolve through dense graphs. Keep every live
    // target at full strength on hover, selection and drill-down.
    const distance=(Math.hypot(p.x-holeX,p.y-holeY)/blackR-3.36)/2.38;
    const fade=clamp(Math.max(distance,progress,boost/.42));
-   const alpha=clamp(a*(.66+p.lum*.67))*Math.min(1,gain)*(.36+.64*fade*fade*(3-2*fade));
+   const alpha=clamp(a*(.88+p.lum*.51)*(p.beacon?1.2:.88+p.wave*.06))*Math.min(1,gain)*(.47+.53*fade*fade*(3-2*fade));
    // Cross-fade the diffraction spikes instead of switching sprites mid-ramp.
-   const rays=light?1:p.beacon?.30+.70*stellarRise(clamp(boost/.58),p.phase):0;
-   if(rays<1)spot(sprite[0],p.x,p.y,size,alpha*(1-rays));
-   if(rays>0)spot(sprite[1],p.x,p.y,size,alpha*rays);
-   if(boost>0&&!p.beacon&&!light)spot(sprite[0],p.x,p.y,size*.54,boost*.64);
-   if(p.v.id===hot)spot(sprite[1],p.x,p.y,Math.max(20,size*1.35),.86);
-   if(p.v.id===chosen){g.strokeStyle=color().accent;g.lineWidth=1;g.beginPath();g.arc(p.x,p.y,9,0,tau);g.stroke()}
+   const idleRays=focus ? .09 : .24;
+   const rays=p.beacon?idleRays+(1-idleRays)*stellarRise(p.wave,p.phase):0;
+   if(p===pointed){
+    spot(pointerFlare,p.x,p.y,mobile?24:32,1);
+    spot(lights[0][0],p.x,p.y,9,1);
+   }else if(light){
+    spot(lights[0][1],p.x,p.y,mobile?17:22,1);
+    spot(lights[0][0],p.x,p.y,8,1);
+   }else{
+    if(rays<1)spot(sprite[0],p.x,p.y,size,alpha*(1-rays));
+    if(rays>0){
+     // Light the same compact centres at every level, without scaling the
+     // constellation or its hit targets as the wave reaches a subfolder.
+     const reach=focus?size+(15-size)*p.wave:size*(1.31-.23*p.wave);
+     spot(flare,p.x,p.y,reach,alpha*rays);
+    }
+    if(focus&&p.wave>0&&!p.beacon)spot(sprite[0],p.x,p.y,8,alpha*p.wave*.32);
+    if(endpoint)spot(lights[0][0],p.x,p.y,8,clamp(o.pageLines*.008));
+   }
  }
  // Folder stars are real navigation targets, separate from the note graph.
  for(const sun of suns){
    const {p,id,x,y}=sun;
    if(x<0||x>W||y<0||y>H||Math.hypot(x-holeX,y-holeY)<blackR*1.2)continue;
    const gain=p.gain;
-   const alpha=p.show*gain*(id===hot?1.45:1);
+   const alpha=p.show*gain*(target ? .21 : id===hot ? 1.45 : 1);
    const size=(mobile?.91:1.06)+Math.min(.96,Math.sqrt(get(id).totalNotes)*.15);
-   spot(lights[0][1],x,y,size*8*(1+.78*Math.max(0,gain-1)),alpha*(.45+.24*p.lum+.32*progress)*(.65+.58*scintillation(p.phase,.6,effectsTime*2.5)));
+   const glow=clamp(alpha*(.62+.17*p.lum+.15*progress)*(.72+.46*scintillation(p.phase,.6,effectsTime*2.5)));
+   spot(lights[0][0],x,y,size*5.7,glow);
+   if(p.wave>0)spot(lights[0][1],x,y,size*(focus?5.7:8.6),p.wave*glow);
  }
  g.globalAlpha=1;g.globalCompositeOperation='source-over';
 }
@@ -612,6 +728,7 @@ function placeNames(dt:number){
  const vw=labelSizes.get(vaultName)![0],vy=holeY+blackR*2.27+5;
  vaultName.style.transform='translate3d('+holeX+'px,'+vy+'px,0) translateX(-50%)';
  const avoid:number[][]=[[holeX-vw/2,vy,holeX+vw/2,vy+15]],margin=mobile?8:18;
+ const titleVisible=!tip.hidden&&tip.classList.contains('note-tip');
  const bounds={left:leftEdge+margin,right:rightEdge-margin,top:panel?topEdge+6:58,
   bottom:panel&&mobile?bottomEdge-6:H-16,mobile,hx:holeX,hy:holeY,radius:blackR*1.55};
  for(const [id,e] of names){
@@ -627,9 +744,12 @@ function placeNames(dt:number){
    const opacity=light*pose.alpha;
    if(e.hidden!==(pose.alpha===0))e.hidden=pose.alpha===0;
    if(!pose.alpha)continue;
-   e.style.opacity=String(opacity);
-   if(e.inert!==(pose.alpha<.35))e.inert=pose.alpha<.35;
    const dx=x+pose.dx,dy=y+pose.dy;
+   const underTip=titleVisible&&(id===hot||(
+    dx<tipBox.right&&dx+w>tipBox.left&&dy<tipBox.bottom&&dy+ht>tipBox.top));
+   e.style.opacity=String(underTip?0:opacity);
+   const inert=underTip||pose.alpha<.35;
+   if(e.inert!==inert)e.inert=inert;
    // Do not treat the transparent touch padding as visible text.
    const inset=mobile?3:0;
    if(pose.alpha>.35)avoid.push([dx+inset,dy+inset,dx+w-inset,dy+ht-inset]);
@@ -638,9 +758,77 @@ function placeNames(dt:number){
 
  }
 }
+// Measure only on a new note. Keep the two lines attached to the star,
+// including while the camera finishes a move under a stationary mouse.
+const tipBox={left:0,top:0,right:0,bottom:0,width:0,height:0};
+function positionNoteTip(p:typeof points[number]){
+ const x=clamp(p.x-tipBox.width/2,leftEdge+6,rightEdge-tipBox.width-6);
+ const above=p.y-16-tipBox.height;
+ const y=above>=Math.max(54,topEdge+6)?above:Math.max(6,Math.min(p.y+16,bottomEdge-tipBox.height-6));
+ if(x!==tipBox.left||y!==tipBox.top){
+  tip.style.left=x+'px';tip.style.top=y+'px';
+  tipBox.left=x;tipBox.top=y;
+ }
+ tipBox.right=x+tipBox.width;tipBox.bottom=y+tipBox.height;
+}
+// Delay the preview only. Aiming, lighting and click capture stay immediate.
+tip.setAttribute('role','tooltip');
+let pendingTip:{id:string,x:number,y:number,at:number,label?:HTMLElement}|undefined;
+function hideTip(){
+ pendingTip=undefined;tip.hidden=true;
+}
+for(const event of ['pointerdown','keydown','wheel','resize','blur'])window.addEventListener(event,hideTip,true);
+function queueTip(id:string,x:number,y:number,label?:HTMLElement){
+ hideTip();
+ if(!id||zen||toolbar.classList.contains('searching'))return;
+ pendingTip={id,x,y,label,at:performance.now()+150};wake();
+}
+function renderTip(now:number){
+ if(!pendingTip||now<pendingTip.at)return;
+ const {id,x,y,label}=pendingTip;pendingTip=undefined;
+ if(zen||toolbar.classList.contains('searching')||(label?!label.isConnected||label.hidden:hot!==id))return;
+ const node=id==='core'?undefined:get(id);
+ if(!node&&id!=='core')return;
+ const title=makeElement('strong'),text=makeElement('div');text.append(title);
+ if(node){
+  title.textContent=node.title;
+  const sub=makeElement('small');
+  const count=node.kind==='note'?linkCount(links.get(id)?.size??0):noteCount(node.totalNotes);
+  sub.textContent=node.kind==='root'?count:parentPath(node)+' · '+count;
+  text.append(sub);
+ }else title.textContent=focus?tr('Torna al centro'):tr('Riepilogo');
+ const glyph=node?(node.kind==='note'?'planet':'folder'):(focus?'home':'network');
+ tip.replaceChildren(icon(glyph),text);
+ // Only a canvas hit may suppress colliding map labels. A label must stay clickable.
+ const p=label?undefined:index.get(id);
+ tip.classList.toggle('note-tip',!!p);
+ tip.style.maxWidth=Math.min(300,Math.max(1,rightEdge-leftEdge-12))+'px';
+ tip.hidden=false;
+ tipBox.left=NaN;tipBox.width=tip.offsetWidth;tipBox.height=tip.offsetHeight;
+ if(p)positionNoteTip(p);
+ else{
+  const w=tipBox.width,h=tipBox.height;
+  tip.style.left=clamp(x+w+16<=rightEdge?x+16:x-w-16,leftEdge+6,rightEdge-w-6)+'px';
+  tip.style.top=clamp(y+h+16<=bottomEdge?y+16:y-h-16,6,bottomEdge-h-6)+'px';
+ }
+}
+function hitRadius(){return mobile?12:10}
 function nearest(x:number,y:number){
  if(Math.hypot(x-hitCore[0],y-hitCore[1])<hitCore[2]*1.18)return 'core';
- let id='',best=mobile?12:7;
+ let id='',best=hitRadius();
+ // A lit endpoint is navigable even outside the open branch or at zero
+ // ambient light. Prefer it to a dim, overlapping folder behind the ray.
+ if(chosen&&o.pageLines>0){
+  for(const key of links.get(chosen)??[]){
+   const p=index.get(key);
+   if(!p)continue;
+   const d=Math.hypot(x-p.x,y-p.y);
+   if(d<best){best=d;id=key}
+  }
+  const centre=index.get(chosen);
+  if(id&&centre&&best<Math.hypot(x-centre.x,y-centre.y))return id;
+  id='';best=hitRadius();
+ }
  for(const sun of suns){
    if(sun.p.show<.25||sun.id===focus||focus&&!sun.p.ancestry.includes(focus))continue;
    const d=Math.hypot(sun.x-x,sun.y-y);
@@ -662,7 +850,11 @@ reduced.addEventListener('change',wake);
 function frame(now:number){
  if(!canvas.isConnected)return;
  if(window.document.hidden||!W||!H){last=now;window.requestAnimationFrame(frame);return}
- const pose=restore.sample(now,o.returnDelay,!!flight||!!pointers.size||window.document.hidden||still,
+ // Hold only the note orbit while aiming. Background, rays and light waves
+ // continue on their own clocks. Drag and touch retain the normal controls.
+ const aimed=hot?(index.get(hot)??bySun.get(hot)):undefined;
+ const aiming=!!aimed;
+ const pose=restore.sample(now,o.returnDelay,!!flight||!!pointers.size||window.document.hidden||still||aiming,
    reduced.matches,yaw,tilt,panX,panY,goal);
  if(pose){
    ({yaw,tilt,panX,panY,zoom:goal}=pose);wake();
@@ -676,11 +868,18 @@ function frame(now:number){
    orbitFactor+=(speed-orbitFactor)*(1-Math.exp(-dt*(speed<orbitFactor?18:9)));
    const advance=dt*o.velocity*.01;
    effectsTime+=advance;
-   time+=advance*orbitFactor;
+   if(!aiming)time+=advance*orbitFactor;
    // Integrate speed changes without advancing the orbital clock or jumping between notes.
    rocketTime+=dt*o.rocketSpeed*.01;
  }
  update(dt);
+ // The camera can move without pointer events (wheel, resize or framing).
+ // Release a stale target without cancelling a press already in progress.
+ if(aimed&&Math.hypot(aimed.x-hoverX,aimed.y-hoverY)>hitRadius()){
+   hot=nearby='';hideTip();canvas.style.cursor='grab';
+ }
+ renderTip(now);
+ if(!tip.hidden&&tip.classList.contains('note-tip')&&aimed&&'v' in aimed)positionNoteTip(aimed);
  draw();placeNames(dt);
  window.requestAnimationFrame(frame);
 }
@@ -691,8 +890,13 @@ const pinch=()=>{const [a,b]=Array.from(pointers.values());return Math.hypot(a[0
 // click, which iOS/Chromium may otherwise send to the newly opened panel.
 canvas.addEventListener('touchend',e=>e.preventDefault(),{passive:false});
 canvas.onpointerdown=e=>{
- pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId);tip.hidden=true;
+ pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.setPointerCapture(e.pointerId);hideTip();
  if(pointers.size>1){drag=true;dist=pinch();const [a,b]=[...pointers.values()];twist=Math.atan2(a[1]-b[1],a[0]-b[0]);return}
+ // Preserve what the tooltip identified, including in overlapping groups.
+ const pointed=index.get(hot)??bySun.get(hot);
+ const same=pointed&&Math.hypot(e.clientX-hoverX,e.clientY-hoverY)<2
+   &&Math.hypot(e.clientX-pointed.x,e.clientY-pointed.y)<=hitRadius();
+ pressed=e.pointerType==='mouse'?(same?hot:nearest(e.clientX,e.clientY)):'';
  pan=e.shiftKey||e.button===2;
  drag=false;px=bx=e.clientX;py=by=e.clientY;
 };
@@ -707,22 +911,37 @@ canvas.onpointermove=e=>{
    if(drag){
     if(!pan){restore.arm(performance.now());yaw+=(x-px)*.006;tilt=clamp(tilt+(y-py)*.006,-1.45,1.45)}
     else{panX+=x-px;panY+=y-py;holeX+=x-px;holeY+=y-py}
-    hot=''
+    hot=nearby=''
    }
    px=x;py=y;return;
  }
  if(zen||e.pointerType==='touch')return;
- pointer=[x,y];hot=nearest(x,y);canvas.style.cursor=hot?'pointer':'grab';
- tip.hidden=!hot;if(hot){tip.textContent=hot==='core'?(focus?tr('Torna al centro'):tr('Riepilogo')):get(hot).title;tip.style.left=clamp(x+14,6,W-tip.offsetWidth-6)+'px';tip.style.top=Math.min(y+13,H-38)+'px'}
+ if(toolbar.classList.contains('searching')){hot=nearby='';hideTip();canvas.style.cursor='grab';return}
+ const previous=hot;
+ hoverX=x;hoverY=y;hot=nearest(x,y);nearby='';
+ // Bridge small gaps without extending the clickable footprint of a note.
+ if(!hot&&!chosen){
+   let best=21;
+   for(const p of points){
+    if(focus&&!p.ancestry.includes(focus))continue;
+    const d=Math.hypot(x-p.x,y-p.y);
+    if(d<best){best=d;nearby=p.v.id}
+   }
+ }
+ canvas.style.cursor=hot?'pointer':'grab';
+ if(previous!==hot||hot&&tip.hidden&&!pendingTip)queueTip(hot,x,y);
+ else if(pendingTip&&!pendingTip.label){pendingTip.x=x;pendingTip.y=y}
 };
-canvas.onpointerleave=()=>{hot='';tip.hidden=true};
-canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=true};
+canvas.onpointerleave=()=>{hot=nearby='';hideTip()};
+canvas.onpointercancel=e=>{pointers.delete(e.pointerId);pressed=hot=nearby='';hideTip();drag=true};
 canvas.onpointerup=e=>{
  if(!pointers.delete(e.pointerId))return;
  if(pointers.size){[px,py]=[...pointers.values()][0];return}
  if(drag||e.button===2)return;
  if(zen){toggle();return}
- const id=e.pointerType==='mouse'&&hot&&Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<4?hot:nearest(e.clientX,e.clientY);hot='';tip.hidden=true;
+ const id=e.pointerType==='mouse'?pressed:nearest(e.clientX,e.clientY);
+ pressed=hot=nearby='';hideTip();
+ if(id&&id!=='core'&&!graph.byId.has(id))return;
  if(id==='core'){if(focus)home();else summary()}else if(id)act(id);else home();
 };
 canvas.oncontextmenu=e=>e.preventDefault();
@@ -734,12 +953,13 @@ export const scene={
   const old=index;
   ({points,index,edges,routes,sparse,population,reach,suns,bySun,visibleByGroup}=prepareScene());
   for(const p of points)p.show=old.get(p.v.id)?.show??1;
-  planAnchors();hubs.clear();previewLight=hoverLights();branchLight.clear();peers.clear();branchTarget='';hovered=null;
+  waveGroup='';waveTime=0;planAnchors();hubs.clear();previewLight=hoverLights();branchLight.clear();peers.clear();branchTarget='';hovered=null;
   const page=id&&get(id).kind==='note'?id:'';
   const folder=page?parent(get(page)):id;
   panel=!!id;
   if(flight){flight.focus=folder;flight.chosen=page}
   else{
+   if(!id||page||folder!==focus)folderScale=undefined;
    if(!id&&(focus||chosen)){goal=zoomBase=1;panX=panY=0;startTravel()}
    chosen=page;focus=folder;
   }
@@ -755,8 +975,16 @@ export const scene={
   goal=1;panX=panY=0;
   const mark=id?marker(id):{x:W*.5,y:H*.5};
   const page=id&&get(id).kind==='note';
-  const deeper=id&&focus&&id!==focus&&get(id).depth>get(focus).depth&&!chosen;
-  zoomBase=deeper?Math.min(zoom*1.16,4.6):(!focus&&id&&zoom>1.2?Math.min(zoom*1.33,5.4):1);
+  if(page)pageScale=zoom;
+  // Going down the tree re-centres the next folder at the current scale.
+  // The fit pass may zoom out to prevent clipping. It never zooms in again.
+  if(focus&&!chosen){savedFolder=focus;savedScale=zoom}
+  if(!id)savedFolder='';
+  const nested=id&&!page&&get(id).parentFolderId;
+  folderScale=nested&&focus
+   ? (chosen&&savedFolder===id?savedScale:zoom)
+   : undefined;
+  zoomBase=!focus&&id&&zoom>1.2?Math.min(zoom*1.33,5.4):1;
   preferLeft=!!id&&!page&&mark.x>W*.5;
   chosen=id&&get(id).kind==='note'?id:'';focus=chosen?parent(get(id)):id;panel=withPanel;
   if(!id){restore.cancel();yaw=0;tilt=0}orient();labels();startTravel();
@@ -776,13 +1004,13 @@ export const scene={
  beginFlight(){
    if(flight||!scene.canFly())return false;
    flight={path:flightPath(),clock:0,yaw,tilt,zoom,x:holeX/W,y:holeY/H,focus,chosen,zen};
-   hovered=null;zen=true;focus=chosen=hot='';tip.hidden=true;wake();return true;
+   hovered=null;zen=true;focus=chosen=hot=nearby='';hideTip();wake();return true;
  },
  takeOver(e:PointerEvent){
    if(!flight)return;
    // Continue from the exact rendered frame. The old selection and its
    // magnification would otherwise pull the camera back on the next frame.
-   restore.arm(performance.now());flight=undefined;goal=zoom;zoomBase=1;panX=panY=progress=0;
+   restore.arm(performance.now());flight=undefined;goal=zoom;zoomBase=1;folderScale=undefined;panX=panY=progress=0;
    panel=zen=false;orient();labels();wake();
    if(e.type==='pointermove'){
      pointers.set(e.pointerId,[e.clientX,e.clientY]);
@@ -800,5 +1028,5 @@ export const scene={
  zoom(f:number){travel=travelDuration;goal=clamp(goal*f,.55,Math.max(goal,4))},
  pause(){still=!still;return still},
  links(){showLinks=!showLinks;return showLinks},
- zen(v:boolean){zen=v;hot='';tip.hidden=true;labels();layout()},
+ zen(v:boolean){zen=v;hot=nearby='';hideTip();labels();layout()},
 };

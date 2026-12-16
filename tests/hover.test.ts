@@ -44,12 +44,10 @@ test('Frame rate does not change the preview and reduced motion settles immediat
  assert.equal(sample('root',1,1.72,0,false),1);
 });
 
-test('Expansion leaves the pointed star within the hit area and only slightly widens the constellation',()=>{
- assert.equal(hoverSpread(1,0),0);
- assert.equal(hoverSpread(1,7),0);
- assert.equal(hoverSpread(0,200),0);
- assert(hoverSpread(1,200)>.05&&hoverSpread(1,200)<.08);
- assert(hoverSpread(1,20)>0&&hoverSpread(1,20)<hoverSpread(1,200));
+test('Overview expansion remains bounded and depends only on the cluster animation',()=>{
+ assert.equal(hoverSpread(0),0);
+ assert(hoverSpread(1)>.05&&hoverSpread(1)<.08);
+ assert(hoverSpread(.5)>0&&hoverSpread(.5)<hoverSpread(1));
 });
 
 test('Most notes keep a compact nucleus while brighter stars and system centres carry the rays',()=>{
@@ -78,4 +76,17 @@ test('The stagger preserves intensity at both ends and cannot reverse a rising s
   for(let i=1;i<=30;i++)assert(stellarRise(i/30,p)>stellarRise((i-1)/30,p));
  }
  assert.notEqual(stellarRise(.5,0),stellarRise(.5,1));
+});
+
+import {waveLight} from '../src/cluster/hover';
+test('The light front reaches nearby stars first, reverses continuously and settles under reduced motion',()=>{
+ assert.equal(typeof waveLight,'function');
+ assert(waveLight(0,true,.33,0,false)>.85);
+ assert.equal(waveLight(0,true,.33,1,false),0);
+ assert.equal(waveLight(0,true,1.1,1,false),1);
+ assert.equal(waveLight(.58,false,0,.4,false),.58);
+ assert.equal(waveLight(.58,true,0,.4,false),.58);
+ assert.equal(waveLight(.58,false,.38,.4,false),0);
+ assert.equal(waveLight(0,true,0,1,true),1);
+ assert.equal(waveLight(.7,false,0,0,true),0);
 });

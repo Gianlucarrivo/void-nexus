@@ -10,7 +10,7 @@ export function pageReader(reader:HTMLElement,veil:HTMLElement){
    if(!control||expanded===on)return;
    const box=reader.querySelector<HTMLElement>('.scroll')!;
    const top=box.getBoundingClientRect().top;
-   const anchor=Array.from(box.querySelectorAll<HTMLElement>('article>*,.eyebrow,.row'))
+   const anchor=Array.from(box.querySelectorAll<HTMLElement>('article>*,.list-head,.row'))
     .find(el=>el.getBoundingClientRect().bottom>top);
    const ratio=anchor?(top-anchor.getBoundingClientRect().top)/Math.max(1,anchor.offsetHeight):0;
    const before=box.scrollTop;

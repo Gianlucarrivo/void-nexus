@@ -28,16 +28,20 @@ Choose **Open Void Nexus** in the plugin settings or command palette. The ribbon
 
 - **Explore** by dragging to rotate and scrolling or pinching to zoom. Select a folder to bring it closer while the others fade.
 - **Read** by selecting a star. Expand the page for more room or choose a linked note to move to its cluster.
-- **Search** with `/` or the field at the top. Type part of a title, alias, or path.
+- Hover over a star or label to see its location and the number of notes or links.
+- **Search** with `/` or the field at the top. Type part of a title, alias, or path and choose **All**, **Notes**, or **Folders**. Use the arrow keys and Enter to open the highlighted result. The × clears the field. Escape closes search.
+- Next to **Notes** or **Links**, lists with at least two pages can be sorted by modification date, title in either direction, or **Most linked**. Both lists share the order saved locally for this vault. Search keeps its relevance ranking. Collapse **Subfolders** to make room for notes. **Back** restores your place in the list or page.
 - **Return** by selecting the black hole. From the overview, select it again for note counts and the most connected pages.
 
 Selecting a cluster slows its rotation. Subfolders move more slowly still. On mobile, every folder opens with its contents visible, starting with the first cluster you tap. Tap the folder title to collapse or reopen the list. The camera centers the selected folder in the visible area and adapts the zoom to fit all its notes, including those in subfolders. Background stars fade during selection. Use the clickable path in the panel header to move up the folder tree.
+
+Within large folders, Nexus groups linked notes into small constellations. Hover over a star or cluster name to watch light travel to nearby stars. With reduced motion, the highlight appears immediately. In the overview, leading stars stand out even for notes of similar length. A white centre and fine rays mark the note under the pointer. Its title and folder path appear above the star. Hovering over a subfolder lights its notes and dims its sibling folders. Pointing at a star holds the notes in place until the pointer moves away. Inside a folder, hovering over a subfolder changes the light without expanding the group. Opening it centers the view at the current zoom, zooming out only when needed to fit its contents.
 
 Folder and note labels follow their stars as you rotate the map. When two names get close, they move apart gradually. Star sizes make differences in note length easier to see. To hide the decorative stars and their curved trails, turn off **Outer orbit stars and trails** in **Settings → Background**. Rockets between linked notes have their own controls.
 
 Both the side panel and the expanded reader display Markdown headings, tables, lists, task checkboxes, quotes, code and highlights. Task checkboxes are read-only. Follow a link such as `[[Project plan|Plan]]` by selecting **Plan**.
 
-While reading, follow internal links in the preview or choose a note from **Links**. The map keeps stars in place and hides lines and rockets until you return to a folder or the overview.
+While reading, follow internal links in the preview or choose a note from **Links**. The map shows only the selected note’s incoming and outgoing links. Opening a page keeps the current zoom or zooms out to fit linked notes across folders. You can still zoom manually. Stars keep their relative positions and rockets pause. Under **Settings → Cluster**, **Selected page links** adjusts these rays even when **Link brightness** is zero or the general network is hidden. Set **Selected page links** to zero to hide the rays too.
 
 ## Choose visible folders
 
