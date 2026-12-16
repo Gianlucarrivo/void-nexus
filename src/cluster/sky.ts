@@ -18,6 +18,9 @@ const w=1320,h=820;
 
 function generate(aurora:boolean){
  const fields=new Uint8ClampedArray(w*h*4),r=seed(876005);
+ // One extra byte per pixel on the ordinary sky. The colour boundary
+ // follows the same turbulence as the dust, independent of exposure.
+ const tint=aurora?undefined:new Uint8ClampedArray(w*h);
  let row=0;
  function fill(lines:number){
   const end=Math.min(h,row+lines);
@@ -38,11 +41,12 @@ function generate(aurora:boolean){
    }
    const b=(.18+Math.exp(-d*d*16))*Math.pow(clamp((a-.265)*1.75),2.6)*(16+38*m);
    const amber=Math.exp(-((d-.18)**2)*37)*Math.max(0,m-.38)*a*35;
+   tint![k>>2]=255*clamp(.36+3.1*(m-.51)+1.2*d+.44*(a-.6));
    fields[k++]=b*.6+amber;fields[k++]=b*.84+amber*.62;fields[k++]=b*1.23+amber*.35;fields[k++]=t;
   }
   row=end;
  }
- return {get ready(){return row===h},fill,read(){if(row<h)fill(h);return fields}};
+ return {tint,get ready(){return row===h},fill,read(){if(row<h)fill(h);return fields}};
 }
 // Prepare the second sky a few rows at a time between frames. If selected
 // early, finish the existing field with the same seeded sequence.
@@ -64,10 +68,11 @@ let last='',output:CanvasRenderingContext2D|undefined,frame:ImageData;
 export function firmament(brightness:number,clouds:number,theme:number,tone:number){
  const aurora=theme===1;
  if(!output){output=surface(w,h);frame=output.createImageData(w,h)}
- const key=brightness+'-'+clouds+'-'+(aurora?tone:-1);
+ const key=brightness+'-'+clouds+'-'+theme+'-'+tone;
  if(key===last)return output.canvas;
- const fields=(aurora?(auroraField??=generate(true)):(graphiteField??=generate(false))).read(),pixels=frame.data;
- const {curtain,veil}=palette(theme,tone);
+ const field=aurora?(auroraField??=generate(true)):(graphiteField??=generate(false));
+ const fields=field.read(),pixels=frame.data;
+ const {curtain,veil,graphite}=palette(theme,tone);
  const power=brightness/100,amount=clouds/100;
  const r=32/255;
  // Shift the visibility threshold of the faint, broad outskirts first.
@@ -87,8 +92,17 @@ export function firmament(brightness:number,clouds:number,theme:number,tone:numb
     pixels[i+3]=255;continue;
    }
    const fog=(.65*peak+.35*(R+G+B)/3)*k;
-   const value=(base*.52+fog*(r*1.35+.24*clamp((peak-9)/54)))*power;
-   pixels[i]=pixels[i+1]=pixels[i+2]=value;
+   const light=fog*(r*1.35+.24*clamp((peak-9)/54));
+   if(graphite){
+    pixels[i]=pixels[i+1]=pixels[i+2]=(base*.52+light)*power;
+   }else{
+    const blend=field.tint![i>>2]/255;
+    const emission=light*(2.45-.52*clamp(peak/54));
+    for(let j=0;j<3;j++){
+     const pigment=curtain[j]+(veil[j]-curtain[j])*blend;
+     pixels[i+j]=(base*.52+emission*pigment)*power;
+    }
+   }
    pixels[i+3]=255;
  }
  output.putImageData(frame,0,0);last=key;return output.canvas;

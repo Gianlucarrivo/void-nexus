@@ -17,7 +17,7 @@ test('Sorvolo mantiene la continuità del movimento su più cicli',()=>{
    assert(a.scale>=.95&&a.scale<=1.05);
  }
 });
-test('Tutti gli aspetti e colori condividono il cielo Grafite',()=>{
+test('Gli aspetti condividono una base neutra sotto le nuvole',()=>{
  assert.equal(tones.length,11);
  for(let i=0;i<tones.length;i++){
   const variants=aspects.map((_,j)=>palette(j,i));
@@ -63,5 +63,22 @@ test('Il disco cambia apertura con il trascinamento e ritorna dopo 360 gradi',()
    const p=diskPose(i,degrees,tau*n/60,1.45*Math.sin(n),n);
    assert(Object.values(p).every(Number.isFinite));
   }
+ }
+});
+
+test('Nuvole e disco hanno pigmenti indipendenti e saturazione contenuta',()=>{
+ for(let j=0;j<aspects.length;j++)for(let i=0;i<tones.length;i++){
+  const p=palette(j,i);
+  if(p.graphite){
+   assert.deepEqual(p.curtain,[.86,.86,.86]);
+   assert.deepEqual(p.veil,[.71,.71,.71]);
+   continue;
+  }
+  const normalized=(c:number[])=>c.map(x=>x/Math.max(...c));
+  const distance=(a:number[],b:number[])=>Math.max(...normalized(a).map((x,k)=>Math.abs(x-normalized(b)[k])));
+  assert(distance(p.curtain,p.veil)>.14);
+  assert(distance(p.disk,p.curtain)>.1);
+  assert(Math.min(...p.disk)>.42);
+  for(const c of [p.curtain,p.veil])assert(Math.min(...normalized(c))>.5);
  }
 });

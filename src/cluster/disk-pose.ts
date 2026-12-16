@@ -5,7 +5,8 @@ const banks=[.131,-.29,.43,-.23,.19];
 // keeps the material attached to the disk as the viewer moves around it.
 export function diskPose(style:number,degrees:number,yaw:number,tilt:number,orbit:number):DiskPose{
  const bank=banks[style]+.009*Math.sin(orbit);
- const inc=degrees*Math.PI/180;
+ // Positive user tilt raises the near rim (screen y increases downward).
+ const inc=-degrees*Math.PI/180;
  const cb=Math.cos(bank),sb=Math.sin(bank),ci=Math.cos(inc),si=Math.sin(inc);
  const cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
  const nx=sb*ci*cy-si*sy,nz=sb*ci*sy+si*cy;
@@ -32,4 +33,12 @@ export function lensFrame(yaw:number,pitch:number,time:number){
   m[i*3]=c*u+s*w;m[i*3+1]=c*w-s*u;m[i*3+2]=h*v-k*a;
  }
  return m;
+}
+
+// Foreshortening of the primary image close to the equatorial plane.
+// Keep the camera and disk normal in physical angles. The same signed
+// projection applies to every radius and every camera orientation.
+export function projectedSlope(inc:number){
+ const d=Math.sin(inc);
+ return d*(1-.706*(1-d*d)*Math.exp(-5.4*d*d));
 }

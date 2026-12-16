@@ -26,3 +26,31 @@ test('la lente ruota nello spazio conservando distanze e continuità',()=>{
    assert(Math.abs(m[3*i]*m[3*j]+m[3*i+1]*m[3*j+1]+m[3*i+2]*m[3*j+2]-Number(i===j))<1e-6);
  }
 });
+
+import {projectedSlope} from '../src/cluster/disk-pose';
+test('la proiezione conserva il segno e apre gli anelli senza inversioni',()=>{
+ let last=-2;
+ for(let i=-900;i<=900;i++){
+  const a=i*Math.PI/1800,d=projectedSlope(a);
+  assert(d>last&&Math.abs(d+projectedSlope(-a))<1e-10);
+  if(i>-900)assert(d-last<.0026);
+  last=d;
+ }
+ assert.equal(projectedSlope(0),0);
+ assert(Math.abs(projectedSlope(Math.PI/2)-1)<.002);
+});
+test('un punto del disco rimane solidale alla stessa rotazione tridimensionale delle stelle',()=>{
+ for(let style=0;style<5;style++)for(const degrees of [-80,-9,0,9,80]){
+  const bank=diskPose(style,degrees,0,0,0).angle;
+  for(let i=0;i<240;i++){
+   const yaw=i*Math.PI/60,tilt=1.45*Math.sin(i*.076);
+   const p=diskPose(style,degrees,yaw,tilt,0);
+   const u=Math.cos(p.phase),v=-Math.sin(p.phase);
+   const x=u*Math.cos(p.angle)-v*Math.sin(p.inc)*Math.sin(p.angle);
+   const y=u*Math.sin(p.angle)+v*Math.sin(p.inc)*Math.cos(p.angle);
+   const z=v*Math.cos(p.inc);
+   const X=Math.cos(bank)*Math.cos(yaw),Y=Math.sin(bank),Z=Math.cos(bank)*Math.sin(yaw);
+   assert(Math.hypot(x-X,y-(Y*Math.cos(tilt)-Z*Math.sin(tilt)),z-(Y*Math.sin(tilt)+Z*Math.cos(tilt)))<1e-8);
+  }
+ }
+});

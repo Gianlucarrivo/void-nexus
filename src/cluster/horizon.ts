@@ -2,11 +2,12 @@ import {tr} from '../i18n';
 import {makeElement} from '../dom';
 import {source as host} from './source';
 import {quasar} from './quasar';
-import {lensFrame,type DiskPose} from './disk-pose';
+import {lensFrame,projectedSlope,type DiskPose} from './disk-pose';
 import {options as o,color,quality} from './options';
 import {clamp,seed} from './sky';
 import {canvasDisk} from './accretion-canvas';
 
+import {lightPaths,impactSteps,angleSteps} from './light-paths';
 import {accretionShader as fs,lensDiameter} from './accretion';
 
 function engine(){
@@ -39,6 +40,14 @@ function engine(){
  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,96,96,96,0,gl.RED,gl.UNSIGNED_BYTE,density);
  gl.uniform1i(gl.getUniformLocation(program,'volume'),1);
+ gl.activeTexture(gl.TEXTURE2);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,impactSteps,angleSteps,0,gl.RED,gl.FLOAT,lightPaths());
+ gl.uniform1i(gl.getUniformLocation(program,'paths'),2);
  gl.activeTexture(gl.TEXTURE0);
  const frame=gl.getUniformLocation(program,'toMatter');
  const loc=(n:string)=>gl.getUniformLocation(program,n);
@@ -48,7 +57,7 @@ function engine(){
  const webkit=host.webkit;
  let staged='',lastX=0,lastY=0,lastRadius=0,lastAngle=0,lastInc=0,stamp=0;
  let skyKey='',skyStamp=0,skyRadius=0,skyX=0,skyY=0;
- const uni=['time','inc','angle','power','size','style','phase'].map(loc),tint=loc('tint'),outer=loc('outerTint');
+ const uni=['time','inc','angle','power','size','style','phase','slope'].map(loc),tint=loc('tint'),outer=loc('outerTint');
  return (c:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,{inc,angle:a,phase,yaw,pitch}:DiskPose,targetRadius:number)=>{
   if(gl.isContextLost()){render=undefined;return false}
   const dpr=c.getTransform().a,extent=r*lensDiameter;
@@ -92,7 +101,7 @@ function engine(){
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
    }
   }
-  [time,inc,a,o.bend*.01,size,o.theme,phase].forEach((v,i)=>gl.uniform1f(uni[i],v));
+  [time,inc,a,o.bend*.01,size,o.theme,phase,projectedSlope(inc)].forEach((v,i)=>gl.uniform1f(uni[i],v));
   gl.uniformMatrix3fv(frame,false,lensFrame(yaw,pitch,time));
   gl.uniform1f(swarm,o.swarm*.01);
   gl.uniform3fv(tint,color().disk);gl.uniform3fv(outer,color().outer);gl.drawArrays(gl.TRIANGLES,0,3);

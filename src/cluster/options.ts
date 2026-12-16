@@ -136,7 +136,7 @@ export function prefsUI(redraw:()=>void,fly:()=>void,available:()=>boolean,actio
    controls.push(()=>{
      b.setAttribute('aria-pressed',String(options.tone===i));
      const p=palette(options.theme,i);
-     b.style.setProperty('--chip','linear-gradient(112deg,'+p.sky+' 0 34%,'+p.chip+' 35% 64%,'+(p.graphite?p.star:options.theme===2?p.jet:p.rim)+' 65%)');
+     b.style.setProperty('--chip','linear-gradient(112deg,'+p.preview+' 0 34%,'+p.chip+' 35% 64%,'+(p.graphite?p.star:options.theme===2?p.jet:p.rim)+' 65%)');
    });
  });
  controls.push(()=>{current.textContent=options.tone?swatches.children[options.tone].getAttribute('title'):aspects[options.theme].name});

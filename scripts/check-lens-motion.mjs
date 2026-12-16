@@ -65,15 +65,29 @@ for(const engine of [chromium,webkit]){
   });
   await p.addScriptTag({content:js});
   const sky=await p.evaluate(()=>Array.from({length:11},(_,i)=>window.sky(1,100,i)));
-  const [reset,clear,other]=await p.evaluate(()=>[window.sky(1,100,0),window.sky(1,0,4),window.sky(2,100,4)]);
+  const reset=await p.evaluate(()=>window.sky(1,100,0));
+  const fields=await p.evaluate(()=>Array.from({length:5},(_,t)=>
+    Array.from({length:11},(_,i)=>window.sky(t,100,i))));
   console.log(engine.name(),sky);
   assert.deepEqual(reset,sky[0]);
-  assert.equal(new Set(sky.map(s=>s.join())).size,11,'Every palette should tint its own curtains');
   for(const [curtain,sea] of sky)assert(curtain>14000&&sea>8000);
-  assert.deepEqual(clear.slice(0,2),[0,0]);
-  assert.equal(other[2],other[4]);
-  assert.equal(sky[10][2],sky[10][4]);
-  assert(sky[4][2]>sky[4][4]*1.3&&sky[6][4]>sky[6][3]*1.2&&sky[9][3]>sky[9][2]*1.2);
+  // A palette switch must update the cached field even with the same
+  // brightness, geometry and coverage. Only Graphite is monochrome.
+  for(const row of fields){
+   assert.equal(new Set(row.map(s=>s.join())).size,11,'Every palette should tint its clouds');
+   for(const [tone,s] of row.entries()){
+    const spread=Math.max(...s.slice(2))-Math.min(...s.slice(2));
+    if(tone===10)assert.equal(spread,0);
+    else assert(spread>4,'missing cloud pigment '+tone);
+   }
+  }
+  assert.equal(new Set(fields.map(row=>row[0].join())).size,5,'Original follows each style');
+  for(const theme of [0,1]){
+   const [clear,off,restore]=await p.evaluate(t=>[window.sky(t,0,4),window.sky(t,0,9),window.sky(t,100,10)],theme);
+   assert.deepEqual(clear.slice(0,2),[0,0]);
+   assert.deepEqual(clear,off);
+   assert.deepEqual(restore,fields[theme][10]);
+  }
   for(const [quality,theme,grid] of [[1,0,false],[2,0,true],[0,0,true],[1,1,true],[1,2,true],[1,3,true],[1,4,true]]){
    const m=await p.evaluate(args=>window.check(...args),[quality,theme,grid]);
    console.log(engine.name(),quality,theme,grid,JSON.stringify(m));
